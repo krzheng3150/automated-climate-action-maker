@@ -3,10 +3,12 @@
 import {
   STORAGE_KEYS,
   recordDiagnostic,
+  type CivicInteractionEntry,
   type DiagnosticEntry,
   type HistoryScanResult,
   type StreamStep,
 } from './index';
+import { openOutbound } from './outbound';
 
 document.addEventListener('DOMContentLoaded', async () => {
   const permissionCard = document.getElementById('permission-card') as HTMLElement | null;
@@ -20,11 +22,98 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const purgeBtn = document.getElementById('purge-btn') as HTMLButtonElement | null;
 
+  const historyListEl = document.getElementById('history-list') as HTMLElement | null;
+  const historyCountEl = document.getElementById('history-count') as HTMLElement | null;
+  const clearHistoryBtn = document.getElementById('clear-history-btn') as HTMLButtonElement | null;
+
   const diagnosticsListEl = document.getElementById('diagnostics-list') as HTMLElement | null;
   const diagnosticsCountEl = document.getElementById('diagnostics-count') as HTMLElement | null;
   const copyDiagBtn = document.getElementById('copy-diag-btn') as HTMLButtonElement | null;
   const clearDiagBtn = document.getElementById('clear-diag-btn') as HTMLButtonElement | null;
 
+  function renderHistory(entries: CivicInteractionEntry[]): void {
+    if (historyCountEl) {
+      historyCountEl.textContent = `${entries.length} action${entries.length === 1 ? '' : 's'}`;
+    }
+    if (!historyListEl) return;
+
+    if (!entries || entries.length === 0) {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'empty-state';
+      emptyEl.textContent = 'No civic actions yet.';
+      historyListEl.replaceChildren(emptyEl);
+      return;
+    }
+
+    const items = [...entries].reverse().map((entry) => {
+      const row = document.createElement('div');
+      row.className = 'history-entry';
+
+      const header = document.createElement('div');
+      header.className = 'history-entry-header';
+
+      const outcomeBadge = document.createElement('span');
+      outcomeBadge.className = `history-outcome history-outcome-${entry.outcome}`;
+      outcomeBadge.textContent = entry.outcome;
+
+      const time = document.createElement('span');
+      time.className = 'history-time';
+      const d = new Date(entry.timestamp);
+      time.textContent = d.toLocaleDateString([], { month: 'short', day: 'numeric' })
+        + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      header.appendChild(outcomeBadge);
+      header.appendChild(time);
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'history-title';
+
+      if (entry.actionUrl && entry.outcome === 'clicked') {
+        const link = document.createElement('span');
+        link.textContent = entry.actionTitle;
+        link.className = 'history-link';
+        link.role = 'link';
+        link.tabIndex = 0;
+        link.addEventListener('click', () => {
+          openOutbound(entry.actionUrl, { source: 'popup', placement: 'history-revisit' });
+        });
+        titleEl.appendChild(link);
+      } else {
+        titleEl.textContent = entry.actionTitle;
+      }
+
+      const platformEl = document.createElement('div');
+      platformEl.className = 'history-platform';
+      platformEl.textContent = entry.platform;
+
+      row.appendChild(header);
+      row.appendChild(titleEl);
+      row.appendChild(platformEl);
+      return row;
+    });
+
+    historyListEl.replaceChildren(...items);
+  }
+
+  async function loadHistory(): Promise<void> {
+    const data = await chrome.storage.local.get(STORAGE_KEYS.CIVIC_INTERACTION_LOG);
+    const entries = Array.isArray(data[STORAGE_KEYS.CIVIC_INTERACTION_LOG])
+      ? (data[STORAGE_KEYS.CIVIC_INTERACTION_LOG] as CivicInteractionEntry[])
+      : [];
+    renderHistory(entries);
+  }
+
+  clearHistoryBtn?.addEventListener('click', async () => {
+    await chrome.storage.local.set({ [STORAGE_KEYS.CIVIC_INTERACTION_LOG]: [] });
+    renderHistory([]);
+  });
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && changes[STORAGE_KEYS.CIVIC_INTERACTION_LOG]) {
+      const newEntries = changes[STORAGE_KEYS.CIVIC_INTERACTION_LOG].newValue;
+      renderHistory(Array.isArray(newEntries) ? newEntries : []);
+    }
+  });
 
   function renderDiagnostics(logs: DiagnosticEntry[]): void {
     if (diagnosticsCountEl) {
@@ -326,6 +415,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       STORAGE_KEYS.CIVIC_INTERACTION_LOG,
     ]);
     renderDiagnostics([]);
+    renderHistory([]);
     if (progressFill) progressFill.style.width = '0%';
     if (stepTitle) stepTitle.textContent = 'Cache Purged';
     if (stepDetail) stepDetail.textContent = 'Local scan metrics removed from browser storage.';
@@ -335,6 +425,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadCachedScan();
   await loadGlobalFrequency();
   await loadNudgeOverrides();
+  await loadHistory();
   await loadDiagnostics();
   await recordDiagnostic({
     source: 'popup',
