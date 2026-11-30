@@ -3,7 +3,8 @@
 // the extension. The extension never makes network calls itself.
 //
 // Usage: node scripts/fetch-civic-actions.mjs
-// Sources: UK Parliament Petitions API, Mobilize US events API, Luma climate events, 350.org campaigns page
+// Sources: UK Parliament Petitions API, Mobilize US events API, Luma climate events,
+//          350.org campaigns page, Leadnow.ca WP API, ourcommons.ca e-Petitions
 
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -13,34 +14,36 @@ const __filename = fileURLToPath(import.meta.url);
 const projectRoot = path.resolve(path.dirname(__filename), '..');
 const OUT_PATH = path.join(projectRoot, 'src', 'civic', 'data.ts');
 
-const CLIMATE_TOPICS = ['energy', 'transport', 'food', 'fossil-fuels', 'conservation', 'waste', 'policy', 'circular-economy'];
-
+// Maps keywords → ClimateTopic values from src/civic/topics.ts
 const TOPIC_KEYWORDS = {
-  energy: ['renewable energy', 'solar', 'wind energy', 'clean electricity', 'nuclear'],
-  transport: ['electric vehicle', 'cycling', 'public transport emissions', 'aviation emissions'],
-  food: ['agriculture', 'food waste', 'farming emissions', 'pesticide'],
-  'fossil-fuels': ['fossil fuel', 'oil drilling', 'coal', 'fracking', 'gas pipeline'],
-  conservation: ['biodiversity', 'deforestation', 'wildlife', 'ocean', 'national park'],
-  waste: ['plastic', 'recycling', 'waste reduction', 'landfill'],
-  policy: ['climate', 'net zero', 'carbon tax', 'emissions target', 'green new deal'],
-  'circular-economy': ['right to repair', 'reuse', 'planned obsolescence'],
+  energy: ['renewable energy', 'solar', 'wind energy', 'clean electricity', 'nuclear', 'clean energy', 'energy transition'],
+  transport: ['electric vehicle', 'cycling', 'public transport', 'aviation emissions', 'ev '],
+  'food-land': ['agriculture', 'food waste', 'farming emissions', 'pesticide', 'food'],
+  nature: ['biodiversity', 'deforestation', 'wildlife', 'ocean', 'national park', 'conservation', 'nature', 'forest', 'wetland', 'endangered'],
+  'industry-materials': ['plastic', 'recycling', 'waste reduction', 'landfill', 'right to repair', 'circular economy', 'reuse', 'mining', 'critical mineral'],
+  policy: ['climate', 'net zero', 'carbon tax', 'emissions', 'green new deal', 'regulation', 'greenhouse', 'environment', 'legislation'],
+  advocacy: ['petition', 'campaign', 'demand', 'tell', 'sign', 'urge', 'call on', 'write to', 'lobby', 'pipeline', 'fossil fuel', 'oil', 'coal', 'fracking', 'divest'],
+  community: ['community', 'local', 'neighbourhood', 'volunteer', 'mutual aid'],
+  hands_on: ['tree planting', 'cleanup', 'restoration', 'composting', 'garden'],
 };
 
 function inferTopics(title) {
   const lower = title.toLowerCase();
-  const matched = [];
+  const result = {};
   for (const [topic, keywords] of Object.entries(TOPIC_KEYWORDS)) {
+    const key = topic === 'hands_on' ? 'hands-on' : topic;
+    let matchCount = 0;
     for (const kw of keywords) {
-      if (lower.includes(kw)) {
-        matched.push(topic);
-        break;
-      }
+      if (lower.includes(kw)) matchCount++;
+    }
+    if (matchCount > 0) {
+      result[key] = Math.min(0.9, 0.5 + matchCount * 0.2);
     }
   }
-  if (matched.length === 0 && (lower.includes('climate') || lower.includes('environment') || lower.includes('green'))) {
-    matched.push('policy');
+  if (Object.keys(result).length === 0) {
+    result.policy = 0.5;
   }
-  return matched.length > 0 ? matched : ['policy'];
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -419,108 +422,152 @@ async function fetch350Campaigns() {
 }
 
 // ---------------------------------------------------------------------------
+// Leadnow.ca — WordPress REST API (CA climate campaigns, no auth)
+// ---------------------------------------------------------------------------
+
+const LEADNOW_CLIMATE_DEDUPE_KEYWORDS = [
+  'pipeline', 'emissions cap', 'fossil fuel', 'big oil', 'budget',
+  'rbc', 'bmo', 'clean water', 'breathable air',
+];
+
+function leadnowDedupeKey(title) {
+  const lower = title.toLowerCase();
+  for (const kw of LEADNOW_CLIMATE_DEDUPE_KEYWORDS) {
+    if (lower.includes(kw)) return kw;
+  }
+  return lower.slice(0, 40);
+}
+
+async function fetchLeadnowCampaigns() {
+  const actions = [];
+  try {
+    const resp = await fetch(
+      'https://leadnow.ca/wp-json/wp/v2/campaign?impact_goals=53&per_page=100&_fields=id,title,link,date,slug',
+    );
+    if (!resp.ok) {
+      console.warn(`  Leadnow returned ${resp.status}`);
+      return actions;
+    }
+    const campaigns = await resp.json();
+
+    const themesSeen = new Set();
+    for (const c of campaigns) {
+      const title = (c.title?.rendered || '')
+        .replace(/&#8217;/g, '’')
+        .replace(/&#8211;/g, '–')
+        .replace(/&amp;/g, '&')
+        .trim();
+      if (!title) continue;
+      const key = leadnowDedupeKey(title);
+      if (themesSeen.has(key)) continue;
+      themesSeen.add(key);
+
+      actions.push({
+        id: `leadnow-${c.id}`,
+        title,
+        url: c.link,
+        platform: 'Leadnow',
+        region: 'CA',
+        topics: inferTopics(title),
+        type: 'campaign',
+        fetchedAt: Date.now(),
+      });
+    }
+  } catch (err) {
+    console.warn('  Leadnow fetch failed:', err.message);
+  }
+  return dedup(actions);
+}
+
+// ---------------------------------------------------------------------------
+// House of Commons e-Petitions (CA, JSON-wrapped HTML, no auth for open list)
+// ---------------------------------------------------------------------------
+
+const OURCOMMONS_CLIMATE_TOPICS = [
+  'greenhouse', 'climate', 'emission', 'carbon', 'environment', 'renewable',
+  'fossil', 'conservation', 'biodiversity', 'pollution', 'energy',
+  'forest fire', 'wildfire', 'electric vehicle', 'nature conservation',
+  'clean air', 'clean water', 'sustainability', 'net zero',
+];
+
+async function fetchOurCommonsPetitions() {
+  const actions = [];
+  const maxPages = 6;
+
+  for (let page = 1; page <= maxPages; page++) {
+    try {
+      const resp = await fetch(
+        `https://www.ourcommons.ca/petitions/en/Petition/SearchAsync?category=Open&order=Recent&parl=Latest&RPP=20&Page=${page}`,
+        {
+          method: 'POST',
+          headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'reCaptchaAction=SEARCH',
+        },
+      );
+      if (!resp.ok) {
+        console.warn(`  ourcommons page ${page} returned ${resp.status}`);
+        break;
+      }
+      const json = await resp.json();
+      if (!json.success) break;
+      const html = json.html || '';
+      if (!html.includes('<tr')) break;
+
+      const rows = html.match(/<tr[\s\S]*?<\/tr>/gi) || [];
+      for (const row of rows) {
+        const idMatch = row.match(/Petition=(e-\d+)/);
+        if (!idMatch) continue;
+        const pid = idMatch[1];
+        const topic = row.replace(/<[^>]+>/g, ' ').toLowerCase();
+        if (!OURCOMMONS_CLIMATE_TOPICS.some((kw) => topic.includes(kw))) continue;
+
+        const titleCells = row.match(/<td[\s\S]*?<\/td>/g) || [];
+        const topicText = (titleCells[1] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+        actions.push({
+          id: `ourcommons-${pid}`,
+          title: `Petition ${pid}: ${topicText}`,
+          url: `https://www.ourcommons.ca/petitions/en/Petition/Details?Petition=${pid}`,
+          platform: 'House of Commons e-Petitions',
+          region: 'CA',
+          topics: inferTopics(topicText),
+          type: 'petition',
+          fetchedAt: Date.now(),
+        });
+      }
+    } catch (err) {
+      console.warn(`  ourcommons page ${page} failed:`, err.message);
+      break;
+    }
+  }
+
+  return dedup(actions);
+}
+
+// ---------------------------------------------------------------------------
 // Curated fallback actions (for regions without API sources)
 // These ensure every supported region has at least some actions
 // ---------------------------------------------------------------------------
 
+function curated(id, title, url, platform, region, type) {
+  return { id, title, url, platform, region, topics: inferTopics(title), type, fetchedAt: Date.now() };
+}
+
 function getCuratedActions() {
   return [
-    // US
-    {
-      id: 'curated-us-epa',
-      title: 'Comment on EPA Clean Air & Climate Rules',
-      url: 'https://www.regulations.gov/search?filter=EPA%20climate',
-      platform: 'Regulations.gov',
-      region: 'US',
-      topics: ['policy', 'energy'],
-      type: 'comment',
-      fetchedAt: Date.now(),
-    },
-    {
-      id: 'curated-us-sierra',
-      title: 'Support Clean Energy Legislation',
-      url: 'https://www.sierraclub.org/take-action',
-      platform: 'Sierra Club',
-      region: 'US',
-      topics: ['energy', 'policy'],
-      type: 'campaign',
-      fetchedAt: Date.now(),
-    },
-    {
-      id: 'curated-us-fossil',
-      title: 'Sign the Fossil Fuel Non-Proliferation Treaty',
-      url: 'https://fossilfueltreaty.org/sign-the-treaty',
-      platform: 'Fossil Fuel Treaty',
-      region: 'US',
-      topics: ['fossil-fuels', 'policy'],
-      type: 'petition',
-      fetchedAt: Date.now(),
-    },
-    // Canada
-    {
-      id: 'curated-ca-leadnow',
-      title: 'Join Leadnow Climate Campaigns',
-      url: 'https://leadnow.ca/campaigns/',
-      platform: 'Leadnow',
-      region: 'CA',
-      topics: ['policy', 'energy'],
-      type: 'campaign',
-      fetchedAt: Date.now(),
-    },
+    curated('curated-us-epa', 'Comment on EPA Clean Air & Climate Rules', 'https://www.regulations.gov/search?filter=EPA%20climate', 'Regulations.gov', 'US', 'comment'),
+    curated('curated-us-sierra', 'Support Clean Energy Legislation', 'https://www.sierraclub.org/take-action', 'Sierra Club', 'US', 'campaign'),
+    curated('curated-us-fossil', 'Sign the Fossil Fuel Non-Proliferation Treaty', 'https://fossilfueltreaty.org/sign-the-treaty', 'Fossil Fuel Treaty', 'US', 'petition'),
+    // Canada — now covered by Leadnow API + ourcommons scrapers
     // Australia
-    {
-      id: 'curated-au-getup',
-      title: 'Join GetUp Climate Action Campaigns',
-      url: 'https://www.getup.org.au/campaigns',
-      platform: 'GetUp',
-      region: 'AU',
-      topics: ['policy', 'fossil-fuels'],
-      type: 'campaign',
-      fetchedAt: Date.now(),
-    },
-    {
-      id: 'curated-au-acf',
-      title: 'Protect Australian Nature & Climate',
-      url: 'https://www.acf.org.au/take-action',
-      platform: 'ACF',
-      region: 'AU',
-      topics: ['conservation', 'policy'],
-      type: 'campaign',
-      fetchedAt: Date.now(),
-    },
+    curated('curated-au-getup', 'Join GetUp Climate Action Campaigns', 'https://www.getup.org.au/campaigns', 'GetUp', 'AU', 'campaign'),
+    curated('curated-au-acf', 'Protect Australian Nature & Climate', 'https://www.acf.org.au/take-action', 'ACF', 'AU', 'campaign'),
     // New Zealand
-    {
-      id: 'curated-nz-350',
-      title: 'Join 350 Aotearoa Climate Action',
-      url: 'https://350.org.nz/',
-      platform: '350 Aotearoa',
-      region: 'NZ',
-      topics: ['policy', 'fossil-fuels'],
-      type: 'campaign',
-      fetchedAt: Date.now(),
-    },
+    curated('curated-nz-350', 'Join 350 Aotearoa Climate Action', 'https://350.org.nz/', '350 Aotearoa', 'NZ', 'campaign'),
     // EU / Germany
-    {
-      id: 'curated-de-campact',
-      title: 'Support Campact Climate Campaigns',
-      url: 'https://www.campact.de/kampagnen/',
-      platform: 'Campact',
-      region: 'DE',
-      topics: ['policy', 'energy'],
-      type: 'campaign',
-      fetchedAt: Date.now(),
-    },
+    curated('curated-de-campact', 'Support Campact Climate Campaigns', 'https://www.campact.de/kampagnen/', 'Campact', 'DE', 'campaign'),
     // India
-    {
-      id: 'curated-in-gp',
-      title: 'Take Climate Action with Greenpeace India',
-      url: 'https://www.greenpeace.org/india/en/act/',
-      platform: 'Greenpeace India',
-      region: 'IN',
-      topics: ['policy', 'conservation'],
-      type: 'campaign',
-      fetchedAt: Date.now(),
-    },
+    curated('curated-in-gp', 'Take Climate Action with Greenpeace India', 'https://www.greenpeace.org/india/en/act/', 'Greenpeace India', 'IN', 'campaign'),
   ];
 }
 
@@ -569,7 +616,8 @@ function generateModule(actions) {
     ts += `    url: '${escapeTs(a.url)}',\n`;
     ts += `    platform: '${escapeTs(a.platform)}',\n`;
     ts += `    region: '${escapeTs(a.region)}',\n`;
-    ts += `    topics: [${a.topics.map((t) => `'${t}'`).join(', ')}],\n`;
+    const topicEntries = Object.entries(a.topics).map(([k, v]) => k.includes('-') ? `'${k}': ${v}` : `${k}: ${v}`);
+    ts += `    topics: { ${topicEntries.join(', ')} },\n`;
     ts += `    type: '${a.type}',\n`;
     if (a.signatures) ts += `    signatures: ${a.signatures},\n`;
     if (a.deadline) ts += `    deadline: '${a.deadline}',\n`;
@@ -597,6 +645,8 @@ async function main() {
     fetchMobilizeEvents().then((r) => { console.log(`  Mobilize: ${r.length} US events`); return r; }),
     fetchLumaEvents().then((r) => { console.log(`  Luma: ${r.length} climate events`); return r; }),
     fetch350Campaigns().then((r) => { console.log(`  350.org: ${r.length} campaigns`); return r; }),
+    fetchLeadnowCampaigns().then((r) => { console.log(`  Leadnow: ${r.length} CA campaigns`); return r; }),
+    fetchOurCommonsPetitions().then((r) => { console.log(`  ourcommons: ${r.length} CA petitions`); return r; }),
   ]);
 
   const allActions = [];
