@@ -155,60 +155,72 @@
   <div class="container">
     <div class="header-badge">🛡️ Official Policy</div>
     <h1>Privacy Policy for Automated Climate Action Maker (ACAM)</h1>
-<p><em>Last updated: October 2026</em></p>
-<p>The <strong>Automated Climate Action Maker (ACAM)</strong> browser extension is designed with a strict <strong>Local-First, Zero-Telemetry Privacy Architecture</strong>. This policy explains how ACAM handles your information and demonstrates our commitment to user privacy and data sovereignty.</p>
+<p><em>Last updated: November 2026</em></p>
+<p>ACAM is a local-first Chrome extension. Your browsing data stays in your browser, and we don't run servers to collect it. This policy explains exactly what ACAM does and doesn't do with your information.</p>
 <hr />
-<h2>1. Absolute Guarantee: Zero Outbound Telemetry</h2>
-<p>ACAM operates completely on your local device. Under no circumstance does ACAM transmit, sync, leak, or sell your browsing history, visited URLs, search queries, personal identifiers, or digital carbon metrics to external servers.</p>
+<h2>1. Your Data Stays on Your Device</h2>
+<p>ACAM never sends your browsing history, visited URLs, interest profiles, location estimates, or any personal identifiers to any server. Period.</p>
 <ul>
-<li><strong>No Remote Servers:</strong> We do not operate telemetry servers, analytics collectors, or cloud databases.</li>
-<li><strong>No Third-Party Analytics:</strong> ACAM contains zero third-party tracking libraries, analytics scripts (e.g., Google Analytics, Mixpanel), or error-monitoring SDKs (e.g., Sentry).</li>
-<li><strong>Hardened Network Sandbox:</strong> The extension's Content Security Policy (CSP) strictly locks execution to <code>'self'</code>, and the source code contains zero network egress primitives (<code>fetch</code>, <code>XMLHttpRequest</code>, <code>WebSocket</code>, <code>sendBeacon</code>, <code>EventSource</code>).</li>
+<li><strong>No servers:</strong> We don't operate telemetry servers, analytics collectors, or cloud databases.</li>
+<li><strong>No tracking libraries:</strong> No Google Analytics, no Mixpanel, no Sentry, no third-party scripts of any kind.</li>
+<li><strong>Sandboxed execution:</strong> The extension's Content Security Policy locks script execution to <code>'self'</code>. No third-party code runs inside ACAM.</li>
 </ul>
 <hr />
-<h2>2. Information Handled &amp; On-Device Processing</h2>
-<p>ACAM processes certain browsing activity strictly within Chromium's local process memory:</p>
-<h3>A. Browsing History &amp; Domain Aggregation</h3>
+<h2>2. What ACAM Does on Your Device</h2>
+<p>Everything below happens locally in your browser. None of it is sent anywhere.</p>
+<h3>A. Browsing Profile</h3>
 <ul>
-<li><strong>What is accessed:</strong> When you trigger an on-device scan or browse with auto-scan enabled, ACAM queries the local Chromium history database.</li>
-<li><strong>Sanitization &amp; Minimization:</strong> ACAM <strong>never</strong> retains full URLs, page paths, or query parameters (which may contain sensitive search terms or session tokens).</li>
-<li><strong>Domain-Level Frequencies:</strong> ACAM extracts only top-level hostnames (e.g., <code>theguardian.com</code>, <code>backmarket.com</code>) and increments local numerical counters to calculate estimated embodied carbon footprints and behavioral archetypes.</li>
-<li><strong>Bounded Footprint:</strong> Persisted domain maps are capped at a maximum of 100 entries in local browser storage (<code>chrome.storage.local</code>) to prevent storage bloat.</li>
+<li><strong>What it reads:</strong> When you trigger a scan or have auto-scan on, ACAM reads your local Chrome history.</li>
+<li><strong>Interests:</strong> It classifies your browsing into broad categories (food, travel, fitness, etc.) and figures out what motivates you (cost savings, health, community) to pick relevant nudges.</li>
+<li><strong>What it stores:</strong> Only aggregated scores and category tallies go into <code>chrome.storage.local</code>. Full URLs are processed in memory and thrown away.</li>
 </ul>
-<h3>B. Local Impact Metrics &amp; Preferences</h3>
+<h3>B. Location Estimate</h3>
 <ul>
-<li>Gamification counters (Civic Points, estimated kilograms of CO₂ avoided) and settings (Background Auto-Scan toggle) are stored locally in <code>chrome.storage.local</code>.</li>
+<li>ACAM guesses your approximate city from your browsing patterns (local news sites, city-specific domains) to show nearby climate events. This guess stays on your device.</li>
+</ul>
+<h3>C. Impact Metrics &amp; Preferences</h3>
+<ul>
+<li>Your point tallies (CO₂ avoided, civic actions), nudge frequency settings, and preferences are stored locally in <code>chrome.storage.local</code>.</li>
 </ul>
 <hr />
-<h2>3. Chrome Permissions &amp; Why They Are Needed</h2>
-<p>In accordance with the Chrome Web Store <strong>Principle of Least Privilege</strong>, ACAM only requests permissions that are directly necessary for its single purpose:</p>
+<h2>3. Chrome Permissions</h2>
+<p>ACAM only requests permissions it actually needs:</p>
 <div class="table-wrapper"><table>
 <thead><tr><th>Permission</th><th>Justification</th></tr></thead>
 <tbody>
-<tr><td><code>history</code></td><td>Required to perform on-device categorization of your browsing activity to compute carbon footprint estimates and behavioral archetypes without external telemetry.</td></tr>
-<tr><td><code>storage</code></td><td>Required to persist your on-device footprint snapshot, domain tallies, and user preference toggles within Chromium's local sandboxed LevelDB storage.</td></tr>
-<tr><td><code>alarms</code></td><td>Required to schedule periodic, low-resource synchronization of local footprint data without running battery-draining continuous background timers.</td></tr>
+<tr><td><code>history</code></td><td>Needed to read your browsing history locally for profile building and recommendations.</td></tr>
+<tr><td><code>storage</code></td><td>Needed to save your profile scores, impact metrics, and settings in local browser storage.</td></tr>
+<tr><td><code>alarms</code></td><td>Needed to schedule periodic profile refreshes without running a constant background timer.</td></tr>
+<tr><td><code>host_permissions</code> (10 partner sites)</td><td>Needed to link you to refurbished and secondhand alternatives on these sites: Back Market, eBay, Swappa, ThredUp, Poshmark, Depop, ThriftBooks, Better World Books, Chairish, and AptDeco. Also used to check whether listings exist before showing a link.</td></tr>
 </tbody></table></div>
 <hr />
-<h2>4. User Control &amp; Data Deletion</h2>
-<p>You maintain complete control over your data:</p>
+<h2>4. Your Controls</h2>
 <ul>
-<li><strong>Purge Local Cache:</strong> Clicking the <strong>"Purge Local Cache"</strong> button in the ACAM popup immediately and atomically wipes all stored domain metrics, footprint snapshots, and queued visits from <code>chrome.storage.local</code>.</li>
-<li><strong>Toggle Background Auto-Scan:</strong> You can disable real-time activity batching at any time via the toggle in the popup interface.</li>
-<li><strong>Uninstalling:</strong> Removing the extension from your browser instantly deletes all extension storage and state held by Chromium.</li>
+<li><strong>Purge Local Cache:</strong> Hit "Purge Local Cache" in the popup to wipe all stored data instantly.</li>
+<li><strong>Nudge Frequency:</strong> Control how often ACAM shows recommendations with the frequency dial.</li>
+<li><strong>Uninstall:</strong> Removing the extension deletes everything it stored.</li>
 </ul>
 <hr />
 <h2>5. Chrome Web Store Limited Use Disclosure</h2>
-<p>ACAM's use and transfer of information received from Google APIs adheres to the <strong>Chrome Web Store User Data Policy</strong>, including the <strong>Limited Use</strong> requirements:</p>
+<p>ACAM complies with the Chrome Web Store <strong>User Data Policy</strong> and <strong>Limited Use</strong> requirements:</p>
 <ol>
-<li>Data is utilized exclusively to provide on-device carbon footprint insights and contextual sustainability prompts visible directly to the user.</li>
-<li>Data is never transferred to third parties or used for personalized advertising, credit assessment, or data broker sales.</li>
-<li>No human reads or has access to your browsing signals.</li>
+<li>Your data is only used to show you climate nudges and recommendations on your own screen.</li>
+<li>Your data is never sold, shared with third parties, or used for advertising.</li>
+<li>No human ever sees your browsing data.</li>
 </ol>
 <hr />
-<h2>6. Open Source Verification &amp; Contact</h2>
-<p>ACAM is open source and auditable. You can independently verify our zero-network guarantees and source code directly in our repository.</p>
-<p>If you have questions, feedback, or security inquiries regarding ACAM's privacy practices, please open an issue in the official repository or contact the maintainers.</p>
+<h2>6. Open Source</h2>
+<p>ACAM is open source. You can verify everything in this policy by reading the <a href="https://github.com/krzheng3150/automated-climate-action-maker" target="_blank" rel="noopener noreferrer">source code</a>. Questions or concerns? <a href="https://github.com/krzheng3150/automated-climate-action-maker/issues" target="_blank" rel="noopener noreferrer">Open an issue</a>.</p>
+<hr />
+<h2>7. Frequently Asked Questions</h2>
+<h3>Does ACAM connect to the internet?</h3>
+<p>Only to check whether refurbished or secondhand products are available before showing you a link. These requests contain a product search term — never your browsing history, identity, or profile. Responses are cached in temporary session storage (5-minute TTL) and are never written to disk.</p>
+<h3>Does ACAM know my location?</h3>
+<p>ACAM estimates your approximate city from your browsing patterns (e.g., visiting local news or city-specific sites) so it can rank nearby climate events higher. This estimate is computed entirely on your device and is never sent anywhere.</p>
+<h3>What does ACAM learn about my interests?</h3>
+<p>ACAM classifies your browsing into broad categories like food, travel, fitness, and community to personalize which nudges it shows you. This profile is built and stored entirely in your browser. No one else — including us — ever sees it.</p>
+<h3>Will ACAM ever use affiliate links?</h3>
+<p>The infrastructure to support affiliate tagging exists in the codebase but is currently disabled for all partners. If enabled in the future, tags would be static and public — never personalized per user or per install. This policy will be updated to reflect any change.</p>
 
     <div class="footer">
       Automated Climate Action Maker (ACAM) • Verified 100% On-Device & Zero Telemetry

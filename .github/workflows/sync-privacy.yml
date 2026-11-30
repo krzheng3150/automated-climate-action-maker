@@ -1,0 +1,34 @@
+name: Sync Privacy Policy to climate-action-forge
+
+on:
+  push:
+    branches: [master]
+    paths: [docs/index.html]
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/index.html
+          sparse-checkout-cone-mode: false
+
+      - name: Push to climate-action-forge
+        env:
+          PAT: ${{ secrets.RELEASE_PAT }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${PAT}@github.com/krzheng3150/climate-action-forge.git" forge
+          mkdir -p forge/public
+          cp docs/index.html forge/public/privacy.html
+          cd forge
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/privacy.html
+          if git diff --cached --quiet; then
+            echo "No changes to sync."
+          else
+            git commit -m "sync privacy policy from automated-climate-action-maker"
+            git push
+          fi
