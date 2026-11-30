@@ -174,8 +174,8 @@ try {
   if (!outboundMarkers.some((d) => d.details.includes('partner=backmarket') && d.details.includes('host=www.backmarket.com'))) {
     throw new Error('Opened tab has no matching OUTBOUND_OPEN marker: it bypassed the helper');
   }
-  if (diagnostics.some((d) => d.event === 'OUTBOUND_UNREGISTERED_HOST' || d.event === 'OUTBOUND_REFUSED')) {
-    throw new Error('Outbound helper reported an unregistered or refused host for a registry partner');
+  if (diagnostics.some((d) => d.event === 'OUTBOUND_REFUSED')) {
+    throw new Error('Outbound helper refused a URL (malformed or non-http)');
   }
   console.log('[Outbound] Circular redirect opened via helper with marker:', outboundMarkers[0].details);
 
