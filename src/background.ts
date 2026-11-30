@@ -716,7 +716,7 @@ async function getCivicActionsForUser(): Promise<CivicActionsResult> {
   const interactedIds = await getInteractedCivicIds();
   const allRanked = matchCivicActions(detected.country, affinities, CIVIC_ACTIONS, 20, userCoords);
   const ranked = allRanked
-    .filter((a) => a.id.startsWith('curated-') || !interactedIds.has(a.id))
+    .filter((a) => !interactedIds.has(a.id))
     .slice(0, 3);
   const fallbacks = getFallbackPlatforms(detected.country);
 
