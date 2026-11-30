@@ -860,12 +860,12 @@ class ACAMContentScript {
     const feedbackMeta: FeedbackMeta = scenario === 'scenario-a'
       ? { type: 'civic' }
       : { type: 'circular', category: category ?? 'unknown' };
-    card.appendChild(this.buildFeedbackSection(recId, recTitle, feedbackMeta));
+    const onFeedbackSubmit = scenario === 'scenario-a'
+      ? (vote: 'up' | 'down') => this.recordCivicInteraction(vote === 'up' ? 'clicked' : 'dismissed')
+      : undefined;
+    card.appendChild(this.buildFeedbackSection(recId, recTitle, feedbackMeta, onFeedbackSubmit));
 
     closeBtn.addEventListener('click', () => {
-      if (scenario === 'scenario-a') {
-        this.recordCivicInteraction('dismissed');
-      }
       if (category) {
         this.recordNudgeShown(category);
         recordDiagnostic({
@@ -1157,7 +1157,7 @@ class ACAMContentScript {
     actionContainer.replaceChildren(successBox);
   }
 
-  private buildFeedbackSection(recId: string, recTitle: string, meta?: FeedbackMeta): HTMLElement {
+  private buildFeedbackSection(recId: string, recTitle: string, meta?: FeedbackMeta, onFeedbackSubmit?: (vote: 'up' | 'down') => void): HTMLElement {
     const feedback = document.createElement('div');
     feedback.className = 'feedback-section';
 
@@ -1201,6 +1201,7 @@ class ACAMContentScript {
 
     submitBtn.addEventListener('click', () => {
       if (!selectedVote) return;
+      if (onFeedbackSubmit) onFeedbackSubmit(selectedVote);
       submitBtn.disabled = true;
       submitBtn.textContent = 'Sending...';
       const comment = commentInput.value.trim();
