@@ -24,7 +24,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const historyListEl = document.getElementById('history-list') as HTMLElement | null;
   const historyCountEl = document.getElementById('history-count') as HTMLElement | null;
-  const clearHistoryBtn = document.getElementById('clear-history-btn') as HTMLButtonElement | null;
 
   const diagnosticsListEl = document.getElementById('diagnostics-list') as HTMLElement | null;
   const diagnosticsCountEl = document.getElementById('diagnostics-count') as HTMLElement | null;
@@ -102,11 +101,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       : [];
     renderHistory(entries);
   }
-
-  clearHistoryBtn?.addEventListener('click', async () => {
-    await chrome.storage.local.set({ [STORAGE_KEYS.CIVIC_INTERACTION_LOG]: [] });
-    renderHistory([]);
-  });
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === 'local' && changes[STORAGE_KEYS.CIVIC_INTERACTION_LOG]) {
@@ -415,7 +409,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       STORAGE_KEYS.CIVIC_INTERACTION_LOG,
     ]);
     renderDiagnostics([]);
-    renderHistory([]);
     if (progressFill) progressFill.style.width = '0%';
     if (stepTitle) stepTitle.textContent = 'Cache Purged';
     if (stepDetail) stepDetail.textContent = 'Local scan metrics removed from browser storage.';

@@ -709,13 +709,6 @@ footer {
   background: #ffffff;
 }
 
-.history-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
 .history-list {
   max-height: 240px;
   overflow-y: auto;
