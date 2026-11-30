@@ -160,6 +160,7 @@ class ACAMContentScript {
   private scenarioForced = false;
   private cardShownAt = 0;
   private triggered = false;
+  private shownCivicAction: { id: string; title: string; url: string; platform: string } | null = null;
 
   constructor() {
     this.init();
@@ -774,6 +775,12 @@ class ACAMContentScript {
         }
 
         const topAction = resp.actions[0];
+        this.shownCivicAction = {
+          id: topAction.id,
+          title: topAction.title,
+          url: topAction.url,
+          platform: topAction.platform,
+        };
         const sigText = topAction.signatures ? ` — ${topAction.signatures.toLocaleString()} signatures` : '';
         snippetEl.textContent = `${topAction.title}${sigText}`;
 
@@ -784,6 +791,7 @@ class ACAMContentScript {
         actionBtn.textContent = `Take Action (+50 pts)`;
         actionBtn.disabled = false;
         actionBtn.addEventListener('click', () => {
+          this.recordCivicInteraction('clicked');
           this.executeCivicAction(card, topAction.url);
         });
       });
@@ -855,6 +863,9 @@ class ACAMContentScript {
     card.appendChild(this.buildFeedbackSection(recId, recTitle, feedbackMeta));
 
     closeBtn.addEventListener('click', () => {
+      if (scenario === 'scenario-a') {
+        this.recordCivicInteraction('dismissed');
+      }
       if (category) {
         this.recordNudgeShown(category);
         recordDiagnostic({
@@ -1215,6 +1226,21 @@ class ACAMContentScript {
 
     feedback.append(label, voteRow, commentInput, submitBtn);
     return feedback;
+  }
+
+  private recordCivicInteraction(outcome: 'clicked' | 'dismissed'): void {
+    if (!this.shownCivicAction) return;
+    chrome.runtime.sendMessage({
+      type: 'RECORD_CIVIC_INTERACTION',
+      payload: {
+        actionId: this.shownCivicAction.id,
+        actionTitle: this.shownCivicAction.title,
+        actionUrl: this.shownCivicAction.url,
+        platform: this.shownCivicAction.platform,
+        outcome,
+        timestamp: Date.now(),
+      },
+    });
   }
 
   private executeCivicAction(card: HTMLElement, actionUrl: string | null): void {

@@ -5,7 +5,7 @@
 // ============================================================================
 
 export interface ExtensionMessage<T = unknown> {
-  type: 'HELLO' | 'GET_STATUS' | 'RECORD_ACTION' | 'ANALYZE_RECIPE' | 'RECORD_FEEDBACK' | 'GET_CIVIC_ACTIONS' | 'CHECK_SECONDHAND_NUDGE' | 'CHECK_AVAILABILITY';
+  type: 'HELLO' | 'GET_STATUS' | 'RECORD_ACTION' | 'ANALYZE_RECIPE' | 'RECORD_FEEDBACK' | 'GET_CIVIC_ACTIONS' | 'RECORD_CIVIC_INTERACTION' | 'CHECK_SECONDHAND_NUDGE' | 'CHECK_AVAILABILITY';
   payload?: T;
 }
 
@@ -356,6 +356,7 @@ export const STORAGE_KEYS = {
   USER_LOCATION_ESTIMATE: 'userLocationEstimate',
   BROWSING_PROFILE: 'browsingProfile',
   NUDGE_GLOBAL_FREQUENCY: 'nudgeGlobalFrequency',
+  CIVIC_INTERACTION_LOG: 'civicInteractionLog',
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
@@ -747,6 +748,30 @@ export function appendFeedbackEntry(
   entry: RecommendationFeedback,
   max = MAX_FEEDBACK_ENTRIES
 ): RecommendationFeedback[] {
+  const updated = [...existing, entry];
+  return updated.length > max ? updated.slice(updated.length - max) : updated;
+}
+
+// ============================================================================
+// 11.1. Civic Interaction Log (de-dup + future history pane)
+// ============================================================================
+
+export interface CivicInteractionEntry {
+  actionId: string;
+  actionTitle: string;
+  actionUrl: string;
+  platform: string;
+  outcome: 'clicked' | 'dismissed';
+  timestamp: number;
+}
+
+export const MAX_CIVIC_INTERACTION_ENTRIES = 200;
+
+export function appendCivicInteraction(
+  existing: CivicInteractionEntry[],
+  entry: CivicInteractionEntry,
+  max = MAX_CIVIC_INTERACTION_ENTRIES,
+): CivicInteractionEntry[] {
   const updated = [...existing, entry];
   return updated.length > max ? updated.slice(updated.length - max) : updated;
 }

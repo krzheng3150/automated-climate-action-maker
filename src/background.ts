@@ -4,6 +4,7 @@ import {
   DEFAULT_SCAN_CONFIG,
   STORAGE_KEYS,
   aggregateIncrementalVisits,
+  appendCivicInteraction,
   appendFeedbackEntry,
   createDigitalFootprintSnapshot,
   createHistorySlot,
@@ -16,6 +17,7 @@ import {
   type HelloStats,
   type HistoryScanResult,
   type IngestionMode,
+  type CivicInteractionEntry,
   type RecommendationFeedback,
   type StreamStep,
   type VisitedDomainDelta,
@@ -531,6 +533,13 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
 
+    if (msg.type === 'RECORD_CIVIC_INTERACTION') {
+      recordCivicInteraction(msg.payload as CivicInteractionEntry).then(() => {
+        sendResponse({ ok: true });
+      });
+      return true;
+    }
+
     if (msg.type === 'CHECK_SECONDHAND_NUDGE') {
       checkSecondhandNudge(msg.payload?.category).then((result) => {
         sendResponse(result);
@@ -655,6 +664,30 @@ async function recordFeedback(payload: RecordFeedbackPayload): Promise<ACAMStats
   return stats;
 }
 
+async function recordCivicInteraction(entry: CivicInteractionEntry): Promise<void> {
+  const data = await chrome.storage.local.get(STORAGE_KEYS.CIVIC_INTERACTION_LOG);
+  const existing: CivicInteractionEntry[] = Array.isArray(data[STORAGE_KEYS.CIVIC_INTERACTION_LOG])
+    ? data[STORAGE_KEYS.CIVIC_INTERACTION_LOG]
+    : [];
+  const updated = appendCivicInteraction(existing, entry);
+  await chrome.storage.local.set({ [STORAGE_KEYS.CIVIC_INTERACTION_LOG]: updated });
+
+  recordDiagnostic({
+    source: 'background',
+    level: 'info',
+    event: 'CIVIC_INTERACTION_LOGGED',
+    details: `${entry.actionTitle}: ${entry.outcome}`,
+  });
+}
+
+async function getInteractedCivicIds(): Promise<Set<string>> {
+  const data = await chrome.storage.local.get(STORAGE_KEYS.CIVIC_INTERACTION_LOG);
+  const log: CivicInteractionEntry[] = Array.isArray(data[STORAGE_KEYS.CIVIC_INTERACTION_LOG])
+    ? data[STORAGE_KEYS.CIVIC_INTERACTION_LOG]
+    : [];
+  return new Set(log.map((e) => e.actionId));
+}
+
 interface CivicActionsResult {
   region: { country: string; countryName: string; subdivision: string | null; confidence: number };
   actions: RankedCivicAction[];
@@ -680,7 +713,11 @@ async function getCivicActionsForUser(): Promise<CivicActionsResult> {
 
   const detected = resolveRegion(topDomains, override);
   const affinities = computeTopicAffinities(snapshot, false, browsingProfile?.topicSignals);
-  const ranked = matchCivicActions(detected.country, affinities, CIVIC_ACTIONS, 3, userCoords);
+  const interactedIds = await getInteractedCivicIds();
+  const allRanked = matchCivicActions(detected.country, affinities, CIVIC_ACTIONS, 20, userCoords);
+  const ranked = allRanked
+    .filter((a) => a.id.startsWith('curated-') || !interactedIds.has(a.id))
+    .slice(0, 3);
   const fallbacks = getFallbackPlatforms(detected.country);
 
   // Attach motivator-based frames

@@ -323,6 +323,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       STORAGE_KEYS.NUDGE_GLOBAL_FREQUENCY,
       STORAGE_KEYS.USER_LOCATION_ESTIMATE,
       STORAGE_KEYS.BROWSING_PROFILE,
+      STORAGE_KEYS.CIVIC_INTERACTION_LOG,
     ]);
     renderDiagnostics([]);
     if (progressFill) progressFill.style.width = '0%';
