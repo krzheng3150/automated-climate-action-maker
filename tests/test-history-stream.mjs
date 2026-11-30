@@ -94,12 +94,13 @@ try {
     throw new Error(`Expected progress 100%, got: ${progress}`);
   }
 
-  // 7. Test Purge Local Cache
-  console.log('[Test] Testing Purge Cache action...');
-  await popupPage.click('#purge-btn');
+  // 7. Test Reset Extension Data
+  console.log('[Test] Testing Reset Extension Data action...');
+  await popupPage.click('#reset-btn');
+  await popupPage.click('#reset-yes');
   const purgedTitle = await popupPage.$eval('#step-title', (el) => el.textContent);
   const purgedTotal = await popupPage.$eval('#total-count', (el) => el.textContent);
-  console.log(`[Test] Post-Purge Title: "${purgedTitle}", Total: ${purgedTotal}`);
+  console.log(`[Test] Post-Reset Title: "${purgedTitle}", Total: ${purgedTotal}`);
 
   console.log('[Test] ✓ All live stream steps, UI components, and cache actions verified successfully!');
 } catch (err) {

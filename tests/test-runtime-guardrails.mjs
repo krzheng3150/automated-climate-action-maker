@@ -145,7 +145,8 @@ try {
   // -------------------------------------------------------------
   // GUARDRAIL 3: Atomic Storage Purge Contract
   // -------------------------------------------------------------
-  await popupPage.click('#purge-btn');
+  await popupPage.click('#reset-btn');
+  await popupPage.click('#reset-yes');
   await new Promise((r) => setTimeout(r, 200));
   const storageAfterPurge = await timedEvaluate(popupPage, async () => {
     return await chrome.storage.local.get(['lastHistoryScan', 'footprintSnapshot']);

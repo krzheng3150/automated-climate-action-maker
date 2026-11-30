@@ -90,7 +90,14 @@
       </section>
 
       <footer>
-        <button id="purge-btn" class="link-btn text-danger">Purge Local Cache</button>
+        <button id="reset-btn" class="link-btn text-danger">Reset Extension Data</button>
+        <div id="reset-confirm" class="reset-confirm" hidden>
+          <p class="reset-warning">This removes your scan history, browsing profile, and nudge settings. Your action points are kept.</p>
+          <div class="reset-actions">
+            <button id="reset-yes" class="reset-btn-confirm">Reset</button>
+            <button id="reset-cancel" class="reset-btn-cancel">Cancel</button>
+          </div>
+        </div>
         <div class="privacy-note">🔒 Zero outbound network requests. All computations occur within local browser memory.</div>
       </footer>
     </div>

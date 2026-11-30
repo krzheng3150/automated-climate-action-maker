@@ -807,7 +807,7 @@ try {
         padding: 14px;
         margin-bottom: 16px;
       }
-      .purge-btn {
+      .reset-btn {
         width: 100%;
         background: #fee2e2;
         color: #b91c1c;
@@ -847,9 +847,9 @@ try {
             </div>
             <span style="background: #10b981; color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;">LOCKED</span>
           </div>
-          <div class="purge-btn">Purge Local Cache &amp; Delete Snapshots</div>
+          <div class="reset-btn">Reset Extension Data</div>
           <p style="font-size: 11px; color: #94a3b8; text-align: center; margin-top: 10px;">
-            Atomically wipes all stored LevelDB metrics.
+            Clears scan history, browsing profile &amp; nudge settings. Action points are kept.
           </p>
         </div>
         <div style="flex: 1;">

@@ -20,7 +20,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   const stepTitle = document.getElementById('step-title') as HTMLElement | null;
   const stepDetail = document.getElementById('step-detail') as HTMLElement | null;
 
-  const purgeBtn = document.getElementById('purge-btn') as HTMLButtonElement | null;
+  const resetBtn = document.getElementById('reset-btn') as HTMLButtonElement | null;
+  const resetConfirm = document.getElementById('reset-confirm') as HTMLElement | null;
+  const resetYes = document.getElementById('reset-yes') as HTMLButtonElement | null;
+  const resetCancel = document.getElementById('reset-cancel') as HTMLButtonElement | null;
 
   const historyListEl = document.getElementById('history-list') as HTMLElement | null;
   const historyCountEl = document.getElementById('history-count') as HTMLElement | null;
@@ -392,7 +395,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   scanBtn?.addEventListener('click', startTraceStream);
 
-  purgeBtn?.addEventListener('click', async () => {
+  resetBtn?.addEventListener('click', () => {
+    resetBtn.hidden = true;
+    if (resetConfirm) resetConfirm.hidden = false;
+  });
+
+  resetCancel?.addEventListener('click', () => {
+    if (resetConfirm) resetConfirm.hidden = true;
+    if (resetBtn) resetBtn.hidden = false;
+  });
+
+  resetYes?.addEventListener('click', async () => {
     await chrome.storage.local.remove([
       STORAGE_KEYS.LAST_HISTORY_SCAN,
       STORAGE_KEYS.FOOTPRINT_SNAPSHOT,
@@ -410,8 +423,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     ]);
     renderDiagnostics([]);
     if (progressFill) progressFill.style.width = '0%';
-    if (stepTitle) stepTitle.textContent = 'Cache Purged';
-    if (stepDetail) stepDetail.textContent = 'Local scan metrics removed from browser storage.';
+    if (stepTitle) stepTitle.textContent = 'Data Reset';
+    if (stepDetail) stepDetail.textContent = 'Extension data cleared. Your action points are kept.';
+    if (resetConfirm) resetConfirm.hidden = true;
+    if (resetBtn) resetBtn.hidden = false;
   });
 
   await checkPermissions();
