@@ -424,7 +424,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderDiagnostics([]);
     if (progressFill) progressFill.style.width = '0%';
     if (stepTitle) stepTitle.textContent = 'Data Reset';
-    if (stepDetail) stepDetail.textContent = 'Extension data cleared. Your action points are kept.';
+    if (stepDetail) stepDetail.textContent = 'Extension data cleared.';
     if (resetConfirm) resetConfirm.hidden = true;
     if (resetBtn) resetBtn.hidden = false;
   });

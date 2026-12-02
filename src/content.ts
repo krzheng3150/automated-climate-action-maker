@@ -161,6 +161,7 @@ class ACAMContentScript {
   private cardShownAt = 0;
   private triggered = false;
   private shownCivicAction: { id: string; title: string; url: string; platform: string } | null = null;
+  private prefetchedCivicResp: { actions: Array<{ id: string; title: string; url: string; platform: string; type: string; signatures?: number; frame?: string }>; region: { country: string; countryName?: string } } | null = null;
 
   constructor() {
     this.init();
@@ -286,17 +287,29 @@ class ACAMContentScript {
 
   private armTrigger(scenario: ScenarioType): void {
     if (scenario === 'scenario-a') {
+      const fireIfReady = () => {
+        if (this.triggered) return;
+        chrome.runtime.sendMessage({ type: 'GET_CIVIC_ACTIONS' }, (resp) => {
+          if (this.triggered) return;
+          if (!resp || !resp.actions || resp.actions.length === 0) {
+            recordDiagnostic({ source: 'content', level: 'info', event: 'NUDGE_SUPPRESSED', details: 'No civic actions available' });
+            return;
+          }
+          this.prefetchedCivicResp = resp;
+          this.fire(scenario);
+        });
+      };
       const onScroll = () => {
         if (window.scrollY > 120 && !this.triggered) {
           window.removeEventListener('scroll', onScroll);
-          this.fire(scenario);
+          fireIfReady();
         }
       };
       window.addEventListener('scroll', onScroll, { passive: true });
       setTimeout(() => {
         if (!this.triggered) {
           window.removeEventListener('scroll', onScroll);
-          this.fire(scenario);
+          fireIfReady();
         }
       }, 4000);
     } else {
@@ -754,46 +767,30 @@ class ACAMContentScript {
     }
 
     if (scenario === 'scenario-a') {
-      snippetEl.textContent = 'Finding relevant climate actions for your region...';
+      const resp = this.prefetchedCivicResp;
+      const topAction = resp!.actions[0];
+      this.shownCivicAction = {
+        id: topAction.id,
+        title: topAction.title,
+        url: topAction.url,
+        platform: topAction.platform,
+      };
+      const sigText = topAction.signatures ? ` — ${topAction.signatures.toLocaleString()} signatures` : '';
+      snippetEl.textContent = `${topAction.title}${sigText}`;
+
+      const regionLabel = resp!.region.countryName || resp!.region.country;
+      titleEl.textContent = `Climate Action in ${regionLabel}`;
+      descEl.textContent = topAction.frame || `${topAction.platform}: Take action on a real ${topAction.type} relevant to your browsing interests.`;
 
       const actionBtn = document.createElement('button');
       actionBtn.id = 'action-btn';
       actionBtn.className = 'btn btn-primary';
-      actionBtn.textContent = 'Take Action (+50 pts)';
-      actionBtn.disabled = true;
+      actionBtn.textContent = 'Take Action';
       actionContainer.appendChild(actionBtn);
 
-      chrome.runtime.sendMessage({ type: 'GET_CIVIC_ACTIONS' }, (resp) => {
-        if (!resp || !resp.actions || resp.actions.length === 0) {
-          snippetEl.textContent = '"Urging swift passage of renewable energy standards in our district..."';
-          actionBtn.textContent = 'Send with 1-Click (+50 pts)';
-          actionBtn.disabled = false;
-          actionBtn.addEventListener('click', () => {
-            this.executeCivicAction(card, null);
-          });
-          return;
-        }
-
-        const topAction = resp.actions[0];
-        this.shownCivicAction = {
-          id: topAction.id,
-          title: topAction.title,
-          url: topAction.url,
-          platform: topAction.platform,
-        };
-        const sigText = topAction.signatures ? ` — ${topAction.signatures.toLocaleString()} signatures` : '';
-        snippetEl.textContent = `${topAction.title}${sigText}`;
-
-        const regionLabel = resp.region.countryName || resp.region.country;
-        titleEl.textContent = `Climate Action in ${regionLabel}`;
-        descEl.textContent = topAction.frame || `${topAction.platform}: Take action on a real ${topAction.type} relevant to your browsing interests.`;
-
-        actionBtn.textContent = `Take Action (+50 pts)`;
-        actionBtn.disabled = false;
-        actionBtn.addEventListener('click', () => {
-          this.recordCivicInteraction('clicked');
-          this.executeCivicAction(card, topAction.url);
-        });
+      actionBtn.addEventListener('click', () => {
+        this.recordCivicInteraction('clicked');
+        this.executeCivicAction(card, topAction.url);
       });
     } else {
       const productTitle = this.extractProductTitle();
@@ -1060,7 +1057,7 @@ class ACAMContentScript {
 
     const prompt = document.createElement('div');
     prompt.className = 'feedback-label';
-    prompt.textContent = 'Why not? (optional, +10 pts)';
+    prompt.textContent = 'Why not? (optional)';
 
     const input = document.createElement('textarea');
     input.className = 'feedback-comment';
@@ -1072,7 +1069,7 @@ class ACAMContentScript {
 
     const submitBtn = document.createElement('button');
     submitBtn.className = 'btn btn-primary';
-    submitBtn.textContent = 'Share with developer (+10 pts)';
+    submitBtn.textContent = 'Share with developer';
     submitBtn.addEventListener('click', () => {
       submitBtn.disabled = true;
       submitBtn.textContent = 'Sending...';
@@ -1114,7 +1111,7 @@ class ACAMContentScript {
           container.replaceChildren();
           const thanks = document.createElement('div');
           thanks.className = 'success-title';
-          thanks.textContent = '✓ Thanks for the feedback! +10 pts';
+          thanks.textContent = '✓ Thanks for the feedback!';
           container.appendChild(thanks);
           setTimeout(() => this.removePrompt(), 1500);
         }
@@ -1163,7 +1160,7 @@ class ACAMContentScript {
 
     const label = document.createElement('div');
     label.className = 'feedback-label';
-    label.textContent = 'Was this helpful? (+10 pts)';
+    label.textContent = 'Was this helpful?';
 
     const voteRow = document.createElement('div');
     voteRow.className = 'feedback-vote-row';
@@ -1196,7 +1193,7 @@ class ACAMContentScript {
 
     const submitBtn = document.createElement('button');
     submitBtn.className = 'btn-feedback';
-    submitBtn.textContent = 'Share with developer (+10 pts)';
+    submitBtn.textContent = 'Share with developer';
     submitBtn.disabled = true;
 
     submitBtn.addEventListener('click', () => {
@@ -1220,7 +1217,7 @@ class ACAMContentScript {
             const encoded = encodeURIComponent(tsv.slice(0, 1800));
             openOutbound(`${FEEDBACK_APPS_SCRIPT_URL}?feedback=${encoded}`, { source: 'content', placement: 'share-feedback' });
           }
-          submitBtn.textContent = '✓ Thanks! +10 pts';
+          submitBtn.textContent = '✓ Thanks!';
         }
       );
     });
@@ -1269,7 +1266,7 @@ class ACAMContentScript {
         this.showSuccessMessage(
           card,
           '✓ Civic Action Opened!',
-          '+50 points earned | Every signature counts'
+          'Every signature counts'
         );
       }
     );
