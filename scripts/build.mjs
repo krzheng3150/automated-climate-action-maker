@@ -72,6 +72,7 @@ const buildOptions = {
     background: path.join(projectRoot, 'src/background.ts'),
     content: path.join(projectRoot, 'src/content.ts'),
     popup: path.join(projectRoot, 'src/popup.ts'),
+    welcome: path.join(projectRoot, 'src/welcome.ts'),
   },
   bundle: true,
   outdir: path.join(projectRoot, 'dist'),

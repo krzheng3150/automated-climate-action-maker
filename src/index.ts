@@ -357,6 +357,7 @@ export const STORAGE_KEYS = {
   BROWSING_PROFILE: 'browsingProfile',
   NUDGE_GLOBAL_FREQUENCY: 'nudgeGlobalFrequency',
   CIVIC_INTERACTION_LOG: 'civicInteractionLog',
+  USER_CITY_OVERRIDE: 'userCityOverride',
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

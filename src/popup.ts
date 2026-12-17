@@ -9,6 +9,7 @@ import {
   type StreamStep,
 } from './index';
 import { openOutbound } from './outbound';
+import { mountCityPicker } from './city-picker';
 
 document.addEventListener('DOMContentLoaded', async () => {
   const permissionCard = document.getElementById('permission-card') as HTMLElement | null;
@@ -420,6 +421,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       STORAGE_KEYS.USER_LOCATION_ESTIMATE,
       STORAGE_KEYS.BROWSING_PROFILE,
       STORAGE_KEYS.CIVIC_INTERACTION_LOG,
+      STORAGE_KEYS.USER_CITY_OVERRIDE,
+      'geoPermissionDenied',
     ]);
     renderDiagnostics([]);
     if (progressFill) progressFill.style.width = '0%';
@@ -428,6 +431,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (resetConfirm) resetConfirm.hidden = true;
     if (resetBtn) resetBtn.hidden = false;
   });
+
+  const cityPickerContainer = document.getElementById('city-picker-container');
+  if (cityPickerContainer) {
+    await mountCityPicker({ container: cityPickerContainer, showGeolocation: false, startLocked: true });
+  }
 
   await checkPermissions();
   await loadCachedScan();

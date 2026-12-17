@@ -4120,3 +4120,25 @@ for (let i = 0; i < CITIES.length; i++) {
   arr.push(i);
   CITY_NAME_INDEX.set(key, arr);
 }
+
+export function searchCities(query: string, limit = 8): GazetteerCity[] {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const results: GazetteerCity[] = [];
+  const seen = new Set<number>();
+  for (let i = 0; i < CITIES.length && results.length < limit; i++) {
+    if (CITIES[i].name.toLowerCase().startsWith(q) && !seen.has(i)) {
+      seen.add(i);
+      results.push(CITIES[i]);
+    }
+  }
+  if (results.length < limit) {
+    for (let i = 0; i < CITIES.length && results.length < limit; i++) {
+      if (!seen.has(i) && CITIES[i].name.toLowerCase().includes(q)) {
+        seen.add(i);
+        results.push(CITIES[i]);
+      }
+    }
+  }
+  return results;
+}

@@ -699,15 +699,20 @@ async function getCivicActionsForUser(): Promise<CivicActionsResult> {
     STORAGE_KEYS.FOOTPRINT_SNAPSHOT,
     STORAGE_KEYS.USER_REGION_OVERRIDE,
     STORAGE_KEYS.USER_LOCATION_ESTIMATE,
+    STORAGE_KEYS.USER_CITY_OVERRIDE,
     STORAGE_KEYS.BROWSING_PROFILE,
   ]);
 
   const snapshot = data[STORAGE_KEYS.FOOTPRINT_SNAPSHOT] as DigitalFootprintSnapshot | null;
   const override = (data[STORAGE_KEYS.USER_REGION_OVERRIDE] as string) || null;
   const topDomains = snapshot?.sources?.history?.topDomains ?? [];
+  const cityOverride = data[STORAGE_KEYS.USER_CITY_OVERRIDE] as
+    { lat: number; lng: number } | undefined;
   const locationEstimate = data[STORAGE_KEYS.USER_LOCATION_ESTIMATE] as
     { lat: number; lng: number } | undefined;
-  const userCoords = locationEstimate ? { lat: locationEstimate.lat, lng: locationEstimate.lng } : null;
+  const userCoords = cityOverride
+    ? { lat: cityOverride.lat, lng: cityOverride.lng }
+    : locationEstimate ? { lat: locationEstimate.lat, lng: locationEstimate.lng } : null;
   const browsingProfile = data[STORAGE_KEYS.BROWSING_PROFILE] as
     import('./browsing/profile').BrowsingProfile | undefined;
 

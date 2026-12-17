@@ -57,6 +57,7 @@
     .step-icon.detect { background: #ecfdf5; }
     .step-icon.analyze { background: #eff6ff; }
     .step-icon.suggest { background: #fefce8; }
+    .step-icon.location { background: #fce7f3; }
     .step-text h3 {
       font-size: 16px;
       font-weight: 600;
@@ -214,6 +215,14 @@
           <p>Shows refurbished options on product pages and civic actions on climate articles. You decide what to do.</p>
         </div>
       </div>
+      <div class="step">
+        <div class="step-icon location">📍</div>
+        <div class="step-text">
+          <h3>Set your city <span style="font-size:12px;color:#94a3b8;font-weight:400">(optional)</span></h3>
+          <p>Helps surface civic actions near you. Skip this — you can always set it later in the extension popup.</p>
+          <div id="welcome-city-picker" style="margin-top:12px;"></div>
+        </div>
+      </div>
     </div>
 
     <div class="architecture">
@@ -268,5 +277,8 @@
       Click the extension icon in your toolbar to get started.
     </p>
   </div>
+  <link rel="stylesheet" href="popup.css">
+  <style>body { width: auto; }</style>
+  <script src="welcome.js"></script>
 </body>
 </html>
