@@ -20,6 +20,7 @@
     "test:civic": "npm run build && node tests/test-civic.mjs",
     "test:nudge": "npm run build && node tests/test-nudge-cooldown.mjs",
     "bump:data": "node scripts/bump-data-version.mjs",
+    "bump:minor": "node scripts/bump-minor-version.mjs",
     "refresh:data": "node scripts/fetch-civic-actions.mjs && node scripts/fetch-cities.mjs && node scripts/bump-data-version.mjs",
     "fetch:civic": "node scripts/fetch-civic-actions.mjs",
     "discover:swaps": "node scripts/discover-swaps.mjs",
