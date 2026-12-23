@@ -32,6 +32,7 @@ export interface RankedCivicAction extends CivicAction {
   score: number;
   distanceMi?: number;
   frame?: string;
+  connector?: string;
 }
 
 export interface UserCoords {

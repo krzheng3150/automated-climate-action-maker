@@ -259,9 +259,12 @@ export function topicsFromUrl(rawUrl: string): ClimateTopic[] {
     if (domainTopics) {
       for (const t of domainTopics) topics.add(t);
     }
-    const lower = (url.pathname + url.search).toLowerCase();
+    const hostLower = hostname.toLowerCase();
+    const pathLower = (url.pathname + url.search).toLowerCase();
     for (const [keyword, kwTopics] of Object.entries(PATH_KEYWORDS)) {
-      if (lower.includes(keyword)) {
+      const inPath = pathLower.includes(keyword);
+      const inHost = keyword.length >= 5 && hostLower.includes(keyword);
+      if (inPath || inHost) {
         for (const t of kwTopics) topics.add(t);
       }
     }

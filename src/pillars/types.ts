@@ -33,6 +33,7 @@ export interface CardSpec {
   badge: { text: string; style: 'active-civic' | 'passive-eco' };
   title: string;
   description: string;
+  connector?: string;
   snippet?: string;
   /** Pillar builds its own action area (buttons, lists, etc.) into this container. */
   buildActions: (container: HTMLElement, helpers: CardHelpers) => void;

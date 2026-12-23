@@ -69,6 +69,12 @@ export function sharedStyles(): string {
       line-height: 1.3;
       color: #111827;
     }
+    .connector {
+      font-size: 11px;
+      color: #9ca3af;
+      font-style: italic;
+      margin: 0 0 4px 0;
+    }
     .description {
       font-size: 12px;
       color: #4b5563;
@@ -332,6 +338,14 @@ export function renderCard(
   titleEl.className = 'title';
   titleEl.textContent = spec.title;
   card.appendChild(titleEl);
+
+  // Optional connector (page-relevance hint)
+  if (spec.connector) {
+    const connEl = document.createElement('div');
+    connEl.className = 'connector';
+    connEl.textContent = spec.connector;
+    card.appendChild(connEl);
+  }
 
   // Description
   const descEl = document.createElement('p');

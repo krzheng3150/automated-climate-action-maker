@@ -747,8 +747,10 @@ async function getCivicActionsForUser(pageUrl: string | null = null): Promise<Ci
       tones: userTones,
       daysLeft,
       distanceMi: action.distanceMi,
+      pageTopics,
     });
     action.frame = result.full;
+    action.connector = result.connector;
   }
 
   const topAff = topTopics(affinities, 5)

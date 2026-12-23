@@ -228,12 +228,14 @@ export interface FrameContext {
   tones: Record<ToneTag, number>;
   daysLeft?: number;
   distanceMi?: number;
+  pageTopics?: ClimateTopic[];
 }
 
 export interface ActionFrame {
   hook: string;
   bridge: string;
   nudge: string;
+  connector?: string;
   full: string;
 }
 
@@ -245,6 +247,19 @@ function hashCode(s: string): number {
   return Math.abs(h);
 }
 
+const PAGE_CONNECTORS = [
+  'Related to what you’re reading',
+  'Since you’re on this topic',
+  'Connects to what you’re browsing',
+  'Relevant to this page',
+];
+
+const FALLBACK_CONNECTORS = [
+  'Since you’re reading about climate',
+  'While you’re on this climate page',
+  'Related to what you’re reading',
+];
+
 export function pickFrame(action: CivicAction, ctx: FrameContext): ActionFrame {
   const salt = hashCode(action.id);
 
@@ -254,6 +269,15 @@ export function pickFrame(action: CivicAction, ctx: FrameContext): ActionFrame {
   for (const [t, w] of Object.entries(action.topics) as [ClimateTopic, number][]) {
     if (w > topWeight) { topWeight = w; topic = t; }
   }
+
+  // Connector: specific when page topics overlap action topics, generic climate fallback otherwise
+  const hasPageContext = ctx.pageTopics != null;
+  const hasPageOverlap = ctx.pageTopics?.some((pt) => action.topics[pt] != null && action.topics[pt]! > 0);
+  const connector = hasPageOverlap
+    ? PAGE_CONNECTORS[salt % PAGE_CONNECTORS.length]
+    : hasPageContext
+      ? FALLBACK_CONNECTORS[salt % FALLBACK_CONNECTORS.length]
+      : undefined;
 
   const hookPool = HOOKS[ctx.motivator] ?? HOOKS.identity;
   const bridgePool = BRIDGES[topic] ?? BRIDGES.policy;
@@ -275,7 +299,7 @@ export function pickFrame(action: CivicAction, ctx: FrameContext): ActionFrame {
     ? `${hook.text} ${bridge.text} ${nudge.text}`
     : `${hook.text} ${bridge.text}`;
 
-  return { hook: hook.text, bridge: bridge.text, nudge: nudge.text, full };
+  return { hook: hook.text, bridge: bridge.text, nudge: nudge.text, connector, full };
 }
 
 export function dominantMotivator(motivators: Record<Motivator, number>): Motivator {

@@ -318,6 +318,18 @@ for (const [url, expectedTopics, label] of pathTopicTests) {
 }
 
 // No topics for unrelated pages
+// Hostname keyword extraction (only keywords >= 5 chars match in hostname)
+{
+  const result = topicsFromUrl('https://solar-panels.example.com/');
+  assert(result.includes('energy'), 'solar-panels.example.com: hostname "solar" → includes energy');
+}
+assert(!topicsFromUrl('https://developer.mozilla.org/').includes('transport'), 'developer.mozilla.org: "ev" in hostname ignored (too short)');
+assert(!topicsFromUrl('https://events.google.com/').includes('transport'), 'events.google.com: "ev" in hostname ignored (too short)');
+assert(!topicsFromUrl('https://climate.weather.gc.ca/').includes('policy'), 'climate.weather.gc.ca: no specific topics (civic match handles relevance)');
+// Short keywords still match in paths
+assert(topicsFromUrl('https://example.com/ev-guide').includes('transport'), 'ev in path still matches');
+
+// No topics for unrelated pages
 assert(topicsFromUrl('https://google.com/search?q=cats').length === 0, 'Google cats search → no topics');
 assert(topicsFromUrl('https://github.com/user/repo').length === 0, 'GitHub repo → no topics');
 assert(topicsFromUrl('invalid-url').length === 0, 'Invalid URL → no topics');

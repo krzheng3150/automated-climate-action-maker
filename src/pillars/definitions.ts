@@ -47,6 +47,7 @@ interface PrefetchedCivicResp {
     type: string;
     signatures?: number;
     frame?: string;
+    connector?: string;
   }>;
   region: { country: string; countryName?: string };
 }
@@ -112,6 +113,7 @@ export const civicPillar: Pillar = {
       badge: { text: '\u{1F3DB}\u{FE0F} Civic Action Nudge', style: 'active-civic' },
       title: `Climate Action in ${regionLabel}`,
       description: topAction.frame || `${topAction.platform}: Take action on a real ${topAction.type} relevant to your browsing interests.`,
+      connector: topAction.connector,
       snippet: `${topAction.title}${sigText}`,
       buildActions(container: HTMLElement, helpers: CardHelpers) {
         const actionBtn = document.createElement('button');

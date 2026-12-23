@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.13.0 — Dec 23, 2026
+- **New:** Civic actions now match the topic of the page you're reading — an article about solar surfaces energy petitions, not generic ones
+- **New:** Nudge cards explain why they appeared ("Since you're reading about climate", "Related to what you're reading")
+- **New:** Nudges are suppressed when you're already on a recommendation destination (e.g., Back Market, ThredUp, petition sites)
+- **Fixed:** Food swap card rendering on recipe pages
+
 ## v1.12.0 — Dec 17, 2026
 - **New:** Set your city for more relevant local civic actions — auto-detected from your timezone, or search from 4,100+ cities worldwide
 - **New:** Welcome page now offers one-tap location detection for city setup
