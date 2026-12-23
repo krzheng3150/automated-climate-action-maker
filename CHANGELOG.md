@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.14.0 — Dec 23, 2026
+- **New:** Settings and preferences now sync across Chrome browsers via your Google account — city, region, nudge frequency, and civic interaction history carry over automatically
+- **Improved:** Civic action data refreshes weekly, ensuring expired events and closed petitions are never shown
+- **Fixed:** Stale events that had already passed were included in the data bundle — now stripped at build time
+
 ## v1.13.0 — Dec 23, 2026
 - **New:** Civic actions now match the topic of the page you're reading — an article about solar surfaces energy petitions, not generic ones
 - **New:** Nudge cards explain why they appeared ("Since you're reading about climate", "Related to what you're reading")

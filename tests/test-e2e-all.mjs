@@ -141,12 +141,14 @@ try {
   await popupPage.goto(popupUrl, { waitUntil: 'domcontentloaded' });
   await new Promise((r) => setTimeout(r, 800));
 
-  // Verify stored points from interactions
+  // Verify stored points from interactions (stats may be in sync or local)
   const storageData = await Promise.race([
     popupPage.evaluate(async () => {
+      const sync = await chrome.storage.sync.get('stats');
+      if (sync.stats) return sync;
       return await chrome.storage.local.get('stats');
     }),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('storage.local.get timed out')), 15000)),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('storage get timed out')), 15000)),
   ]);
   const stats = storageData.stats || {};
   console.log(`[4/4] Impact stats in storage: Civic Points = ${stats.civicPoints}, CO2 Saved = ${stats.totalCo2SavedKg} kg`);
