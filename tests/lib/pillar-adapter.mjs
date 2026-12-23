@@ -7,6 +7,7 @@
 
 import { matchCivicPage, isProductPage, detectProductCategory as _detectProductCategory } from '../../dist/pillars/definitions.js';
 import { isSuppressed } from '../../dist/pillars/suppression.js';
+import { topicsFromUrl as _topicsFromUrl, boostAffinities as _boostAffinities } from '../../dist/civic/topics.js';
 
 // ---------------------------------------------------------------------------
 // Detection: delegates to the actual pillar match() logic
@@ -47,4 +48,16 @@ export function detectProductCategory(hostname, pathname) {
 
 export function isRecommendationSite(hostname) {
   return isSuppressed(hostname.toLowerCase());
+}
+
+// ---------------------------------------------------------------------------
+// Topic extraction & boosting: delegates to the actual functions
+// ---------------------------------------------------------------------------
+
+export function topicsFromUrl(url) {
+  return _topicsFromUrl(url);
+}
+
+export function boostAffinities(base, pageTopics, boost) {
+  return _boostAffinities(base, pageTopics, boost);
 }

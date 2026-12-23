@@ -1,7 +1,7 @@
 export { resolveRegion, detectFromTimezone, inferFromDomains, COUNTRY_NAMES } from './region';
 export type { DetectedRegion } from './region';
 
-export { computeTopicAffinities, topTopics, ALL_TOPICS } from './topics';
+export { computeTopicAffinities, topicsFromUrl, boostAffinities, topTopics, ALL_TOPICS } from './topics';
 export type { ClimateTopic, TopicAffinities } from './topics';
 
 export { matchCivicActions, getFallbackPlatforms, FALLBACK_PLATFORMS } from './recommend';

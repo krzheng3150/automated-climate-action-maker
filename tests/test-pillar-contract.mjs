@@ -13,6 +13,8 @@ import {
   detectPillar,
   detectProductCategory,
   isRecommendationSite,
+  topicsFromUrl,
+  boostAffinities,
 } from './lib/pillar-adapter.mjs';
 
 console.log('[Test: Pillar Contract] Verifying detection, priority, and suppression...');
@@ -266,6 +268,96 @@ assert(
 );
 
 // Food fires on these pages IF recipe content is detected, but that's a prepare() concern, not match()
+
+// ===========================================================================
+// 8. Topic extraction from URL
+// ===========================================================================
+console.log('\n--- Topic Extraction ---');
+
+// Domain-based topics
+const domainTopicTests = [
+  ['https://electrek.co/2024/ev-sales', ['transport', 'energy'], 'Electrek → transport + energy'],
+  ['https://www.nationalgeographic.com/animals/article/endangered-species', ['nature', 'learning'], 'NatGeo → nature + learning'],
+  ['https://www.sierraclub.org/campaign/forests', ['nature', 'advocacy'], 'Sierra Club → nature + advocacy'],
+  ['https://www.iea.org/reports/renewables-2024', ['policy', 'energy', 'learning'], 'IEA → policy + energy + learning'],
+  ['https://www.ifixit.com/Guide/MacBook+Pro', ['industry-materials', 'hands-on'], 'iFixit → industry-materials + hands-on'],
+  ['https://www.allrecipes.com/recipe/chili', ['food-land'], 'AllRecipes → food-land'],
+];
+
+for (const [url, expectedTopics, label] of domainTopicTests) {
+  const result = topicsFromUrl(url);
+  for (const topic of expectedTopics) {
+    assert(result.includes(topic), `${label}: includes '${topic}'`);
+  }
+}
+
+// Path-keyword-based topics
+const pathTopicTests = [
+  ['https://example.com/article/solar-farm-subsidies', ['energy'], 'solar keyword → energy'],
+  ['https://example.com/news/deforestation-crisis', ['nature'], 'deforest keyword → nature'],
+  ['https://example.com/blog/plant-based-diet-tips', ['food-land'], 'plant-based keyword → food-land'],
+  ['https://example.com/report/carbon-tax-proposal', ['policy', 'energy'], 'carbon keyword → policy + energy'],
+  ['https://example.com/guide/heat-pump-install', ['built-environment', 'energy'], 'heat-pump keyword → built-env + energy'],
+  ['https://example.com/story/plastic-pollution-ocean', ['industry-materials', 'nature'], 'plastic keyword → industry-materials + nature'],
+  ['https://example.com/ev-transition-guide', ['transport'], 'ev keyword → transport'],
+  ['https://example.com/circular-economy-report', ['industry-materials'], 'circular-economy keyword → industry-materials'],
+];
+
+for (const [url, expectedTopics, label] of pathTopicTests) {
+  const result = topicsFromUrl(url);
+  for (const topic of expectedTopics) {
+    assert(result.includes(topic), `${label}: includes '${topic}'`);
+  }
+}
+
+// Combined: domain + path keywords
+{
+  const result = topicsFromUrl('https://www.grist.org/article/renewable-energy-policy');
+  assert(result.includes('policy'), 'Grist + renewable path: includes policy');
+  assert(result.includes('energy'), 'Grist + renewable path: includes energy');
+}
+
+// No topics for unrelated pages
+assert(topicsFromUrl('https://google.com/search?q=cats').length === 0, 'Google cats search → no topics');
+assert(topicsFromUrl('https://github.com/user/repo').length === 0, 'GitHub repo → no topics');
+assert(topicsFromUrl('invalid-url').length === 0, 'Invalid URL → no topics');
+
+// ===========================================================================
+// 9. Topic affinity boosting
+// ===========================================================================
+console.log('\n--- Affinity Boosting ---');
+
+const zeroes = {
+  'energy': 0, 'transport': 0, 'built-environment': 0, 'food-land': 0,
+  'nature': 0, 'industry-materials': 0, 'policy': 0,
+  'community': 0, 'professional': 0, 'hands-on': 0, 'advocacy': 0,
+  'learning': 0, 'creative': 0,
+};
+
+{
+  const boosted = boostAffinities({ ...zeroes, energy: 0.2 }, ['energy']);
+  assert(boosted.energy >= 0.8, `Boost energy from 0.2: ${boosted.energy} >= 0.8`);
+  assert(boosted.transport === 0, 'Unboosted transport stays 0');
+}
+
+{
+  const boosted = boostAffinities({ ...zeroes, nature: 0.5 }, ['nature'], 0.6);
+  assert(boosted.nature <= 1.0, `Boost capped at 1.0: ${boosted.nature}`);
+  assert(boosted.nature >= 1.0, `0.5 + 0.6 clamps to 1.0: ${boosted.nature}`);
+}
+
+{
+  const boosted = boostAffinities({ ...zeroes }, ['energy', 'policy']);
+  assert(boosted.energy >= 0.6, 'Multi-topic boost: energy >= 0.6');
+  assert(boosted.policy >= 0.6, 'Multi-topic boost: policy >= 0.6');
+  assert(boosted.nature === 0, 'Unboosted nature stays 0');
+}
+
+{
+  const original = { ...zeroes, energy: 0.3 };
+  boostAffinities(original, ['energy']);
+  assert(original.energy === 0.3, 'boostAffinities does not mutate input');
+}
 
 // ===========================================================================
 // Summary

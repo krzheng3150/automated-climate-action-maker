@@ -24,7 +24,7 @@ import {
 } from './index';
 import { checkFoodData } from './food/emissions';
 import { suggestForRecipe } from './food/suggest';
-import { resolveRegion, computeTopicAffinities, topTopics, matchCivicActions, getFallbackPlatforms, COUNTRY_NAMES, pickFrame, dominantMotivator } from './civic';
+import { resolveRegion, computeTopicAffinities, topicsFromUrl, boostAffinities, topTopics, matchCivicActions, getFallbackPlatforms, COUNTRY_NAMES, pickFrame, dominantMotivator } from './civic';
 import type { RankedCivicAction } from './civic';
 import { CIVIC_ACTIONS } from './civic/data';
 import { estimateUserLocation } from './civic/location';
@@ -527,7 +527,8 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (msg.type === 'GET_CIVIC_ACTIONS') {
-      getCivicActionsForUser().then((result) => {
+      const pageUrl = (msg.payload as { pageUrl?: string } | undefined)?.pageUrl ?? null;
+      getCivicActionsForUser(pageUrl).then((result) => {
         sendResponse(result);
       });
       return true;
@@ -694,7 +695,7 @@ interface CivicActionsResult {
   fallbackPlatforms: { name: string; url: string }[];
 }
 
-async function getCivicActionsForUser(): Promise<CivicActionsResult> {
+async function getCivicActionsForUser(pageUrl: string | null = null): Promise<CivicActionsResult> {
   const data = await chrome.storage.local.get([
     STORAGE_KEYS.FOOTPRINT_SNAPSHOT,
     STORAGE_KEYS.USER_REGION_OVERRIDE,
@@ -717,7 +718,11 @@ async function getCivicActionsForUser(): Promise<CivicActionsResult> {
     import('./browsing/profile').BrowsingProfile | undefined;
 
   const detected = resolveRegion(topDomains, override);
-  const affinities = computeTopicAffinities(snapshot, false, browsingProfile?.topicSignals);
+  const baseAffinities = computeTopicAffinities(snapshot, false, browsingProfile?.topicSignals);
+  const pageTopics = pageUrl ? topicsFromUrl(pageUrl) : [];
+  const affinities = pageTopics.length > 0
+    ? boostAffinities(baseAffinities, pageTopics)
+    : baseAffinities;
   const interactedIds = await getInteractedCivicIds();
   const allRanked = matchCivicActions(detected.country, affinities, CIVIC_ACTIONS, 20, userCoords);
   const ranked = allRanked
@@ -757,7 +762,7 @@ async function getCivicActionsForUser(): Promise<CivicActionsResult> {
     source: 'background',
     level: 'info',
     event: 'CIVIC_ACTIONS_COMPUTED',
-    details: `region=${detected.country}(${detected.confidence.toFixed(2)}) coords=${userCoords ? `${userCoords.lat.toFixed(1)},${userCoords.lng.toFixed(1)}` : 'none'} motivator=${userMotivator} tones=[${Object.entries(userTones).filter(([, v]) => v > 0).sort((a, b) => (b[1] as number) - (a[1] as number)).map(([k, v]) => `${k}=${v}`).join(' ')}] affinities=[${topAff}] results=${ranked.length}: ${rankedSummary}`,
+    details: `region=${detected.country}(${detected.confidence.toFixed(2)}) coords=${userCoords ? `${userCoords.lat.toFixed(1)},${userCoords.lng.toFixed(1)}` : 'none'} motivator=${userMotivator} tones=[${Object.entries(userTones).filter(([, v]) => v > 0).sort((a, b) => (b[1] as number) - (a[1] as number)).map(([k, v]) => `${k}=${v}`).join(' ')}]${pageTopics.length > 0 ? ` page-topics=[${pageTopics.join(',')}]` : ''} affinities=[${topAff}] results=${ranked.length}: ${rankedSummary}`,
   });
 
   return {

@@ -83,7 +83,7 @@ export const civicPillar: Pillar = {
     _ctx: PageContext,
   ): Promise<CardSpec | null> {
     const resp = await new Promise<PrefetchedCivicResp | null>((resolve) => {
-      chrome.runtime.sendMessage({ type: 'GET_CIVIC_ACTIONS' }, (r) => {
+      chrome.runtime.sendMessage({ type: 'GET_CIVIC_ACTIONS', payload: { pageUrl: _ctx.href } }, (r) => {
         if (!r || !r.actions || r.actions.length === 0) {
           resolve(null);
         } else {

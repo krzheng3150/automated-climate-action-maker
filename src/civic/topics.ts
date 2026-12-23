@@ -209,6 +209,78 @@ export function computeTopicAffinities(
   return affinities;
 }
 
+const PATH_KEYWORDS: Record<string, ClimateTopic[]> = {
+  'solar': ['energy'],
+  'wind': ['energy'],
+  'renewable': ['energy'],
+  'nuclear': ['energy'],
+  'fossil': ['energy', 'advocacy'],
+  'oil': ['energy'],
+  'gas': ['energy'],
+  'coal': ['energy'],
+  'electric-vehicle': ['transport'],
+  'ev': ['transport'],
+  'transit': ['transport'],
+  'cycling': ['transport'],
+  'deforest': ['nature'],
+  'biodiversity': ['nature'],
+  'ocean': ['nature'],
+  'wildfire': ['nature'],
+  'drought': ['nature'],
+  'flood': ['nature'],
+  'vegan': ['food-land'],
+  'plant-based': ['food-land'],
+  'agriculture': ['food-land'],
+  'farming': ['food-land'],
+  'meat': ['food-land'],
+  'emission': ['policy', 'energy'],
+  'carbon': ['policy', 'energy'],
+  'climate-policy': ['policy'],
+  'legislation': ['policy'],
+  'regulation': ['policy'],
+  'paris-agreement': ['policy'],
+  'cop2': ['policy'],
+  'recycle': ['industry-materials'],
+  'circular-economy': ['industry-materials'],
+  'e-waste': ['industry-materials'],
+  'plastic': ['industry-materials', 'nature'],
+  'housing': ['built-environment'],
+  'insulation': ['built-environment'],
+  'heat-pump': ['built-environment', 'energy'],
+  'building': ['built-environment'],
+};
+
+export function topicsFromUrl(rawUrl: string): ClimateTopic[] {
+  const topics = new Set<ClimateTopic>();
+  try {
+    const url = new URL(rawUrl);
+    const hostname = url.hostname.replace(/^www\./, '');
+    const domainTopics = DOMAIN_TOPICS[hostname];
+    if (domainTopics) {
+      for (const t of domainTopics) topics.add(t);
+    }
+    const lower = (url.pathname + url.search).toLowerCase();
+    for (const [keyword, kwTopics] of Object.entries(PATH_KEYWORDS)) {
+      if (lower.includes(keyword)) {
+        for (const t of kwTopics) topics.add(t);
+      }
+    }
+  } catch { /* invalid URL */ }
+  return [...topics];
+}
+
+export function boostAffinities(
+  base: TopicAffinities,
+  pageTopics: ClimateTopic[],
+  boost = 0.6,
+): TopicAffinities {
+  const result = { ...base };
+  for (const topic of pageTopics) {
+    result[topic] = Math.min(1, result[topic] + boost);
+  }
+  return result;
+}
+
 export function topTopics(affinities: TopicAffinities, n = 3): ClimateTopic[] {
   return ALL_TOPICS
     .filter((t) => affinities[t] > 0.1)
