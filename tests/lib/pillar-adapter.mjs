@@ -5,7 +5,7 @@
  * the actual refactored code, not a parallel reimplementation.
  */
 
-import { matchCivicPage, isProductPage, detectProductCategory as _detectProductCategory } from '../../dist/pillars/definitions.js';
+import { matchCivicPage, isProductPage, detectProductCategory as _detectProductCategory, extractCategoryFromTitle as _extractCategoryFromTitle } from '../../dist/pillars/definitions.js';
 import { isSuppressed } from '../../dist/pillars/suppression.js';
 import { topicsFromUrl as _topicsFromUrl, boostAffinities as _boostAffinities } from '../../dist/civic/topics.js';
 
@@ -40,6 +40,10 @@ export function detectPillar(rawUrl) {
 
 export function detectProductCategory(hostname, pathname) {
   return _detectProductCategory(hostname.toLowerCase(), pathname.toLowerCase());
+}
+
+export function extractCategoryFromTitle(title) {
+  return _extractCategoryFromTitle(title);
 }
 
 // ---------------------------------------------------------------------------

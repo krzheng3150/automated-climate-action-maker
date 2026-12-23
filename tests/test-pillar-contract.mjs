@@ -12,6 +12,7 @@
 import {
   detectPillar,
   detectProductCategory,
+  extractCategoryFromTitle,
   isRecommendationSite,
   topicsFromUrl,
   boostAffinities,
@@ -216,6 +217,38 @@ const categoryTests = [
 for (const [host, path, expected] of categoryTests) {
   const result = detectProductCategory(host, path);
   assert(result === expected, `${host}${path} → ${expected} (got ${result})`);
+}
+
+// ===========================================================================
+// 4b. Title-based category refinement (Amazon/Walmart/Target)
+// ===========================================================================
+console.log('\n--- Title Category Extraction ---');
+
+const titleTests = [
+  // Amazon department suffixes
+  ['Amazon.com: Apple AirPods Pro 2 : Electronics', 'electronics'],
+  ['Amazon.com: Samsung Galaxy S24 : Cell Phones & Accessories', 'electronics'],
+  ['Amazon.com: ThinkPad T14 : Computers & Accessories', 'electronics'],
+  ['Amazon.com: Levi\'s 501 Jeans : Clothing, Shoes & Jewelry', 'fashion'],
+  ['Amazon.com: Nike Air Max 90 : Sports & Outdoors', 'fashion'],
+  ['Amazon.com: Project Hail Mary : Books', 'books'],
+  ['Amazon.com: Kindle Paperwhite : Kindle Store', 'books'],
+  ['Amazon.com: KitchenAid Mixer : Home & Kitchen', 'home'],
+  ['Amazon.com: IKEA KALLAX Shelf : Furniture', 'home'],
+  ['Amazon.com: Weber Grill : Patio, Lawn & Garden', 'home'],
+  ['Amazon.com: DeWalt Drill : Tools & Home Improvement', 'home'],
+  // No category suffix
+  ['Amazon.com', null],
+  ['', null],
+  ['Some Random Page Title', null],
+  // Non-matching departments stay null (caller keeps default)
+  ['Amazon.com: Fisher-Price Toy : Toys & Games', null],
+  ['Amazon.com: Centrum Vitamins : Health & Household', null],
+];
+
+for (const [title, expected] of titleTests) {
+  const result = extractCategoryFromTitle(title);
+  assert(result === expected, `title "${title.slice(0, 40)}..." → ${expected} (got ${result})`);
 }
 
 // ===========================================================================

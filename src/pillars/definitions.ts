@@ -315,6 +315,39 @@ export function detectProductCategory(hostname: string, pathname: string): Produ
   return 'electronics';
 }
 
+const TITLE_CATEGORY_KEYWORDS: Record<string, ProductCategory> = {
+  'electronics': 'electronics',
+  'cell phones': 'electronics',
+  'computers': 'electronics',
+  'camera': 'electronics',
+  'video games': 'electronics',
+  'clothing': 'fashion',
+  'shoes': 'fashion',
+  'jewelry': 'fashion',
+  'sports': 'fashion',
+  'outdoors': 'fashion',
+  'books': 'books',
+  'kindle': 'books',
+  'audible': 'books',
+  'home': 'home',
+  'kitchen': 'home',
+  'furniture': 'home',
+  'garden': 'home',
+  'patio': 'home',
+  'tools': 'home',
+};
+
+const MULTI_CATEGORY_HOSTS = ['amazon.com', 'walmart.com', 'target.com'];
+
+export function extractCategoryFromTitle(title: string): ProductCategory | null {
+  const suffix = title.split(':').pop()?.trim().toLowerCase();
+  if (!suffix) return null;
+  for (const [keyword, category] of Object.entries(TITLE_CATEGORY_KEYWORDS)) {
+    if (suffix.includes(keyword)) return category;
+  }
+  return null;
+}
+
 const CIRCULAR_EXTRA_STYLES = `
   .circular-btn {
     background: #ecfdf5;
@@ -525,8 +558,11 @@ export const circularPillar: Pillar = {
     matchData: Record<string, unknown>,
     ctx: PageContext,
   ): Promise<CardSpec | null> {
-    const category = (matchData['category'] as ProductCategory | undefined)
+    let category = (matchData['category'] as ProductCategory | undefined)
       ?? detectProductCategory(ctx.hostname, ctx.pathname);
+    if (category === 'electronics' && MULTI_CATEGORY_HOSTS.some((h) => ctx.hostname.includes(h))) {
+      category = extractCategoryFromTitle(document.title) ?? category;
+    }
     const catConfig = CATEGORY_CONFIG[category];
     const isForced = !!matchData['forced'];
 
