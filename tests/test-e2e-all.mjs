@@ -98,6 +98,12 @@ try {
   const clickedText = await shadowC.$eval('.circular-btn.clicked', (el) => el.textContent);
   console.log('[3/4] Scenario C circular interaction succeeded:', clickedText);
 
+  // Capture the Back Market tab immediately after the click, before other tests
+  // can cause CI to GC the offline tab.
+  const outboundTab = await browser
+    .waitForTarget((t) => t.url().includes('backmarket.com'), { timeout: 5000 })
+    .catch(() => null);
+
   // 3b. Food: a recipe page gets one swap card, computed in the background from the page's own text
   const fixture = (name) => readFileSync(path.join(testsDir, 'fixtures', 'pages', name), 'utf8');
   const recipePages = {
@@ -158,9 +164,6 @@ try {
   if ((stats.totalCo2SavedKg || 0) < 65) throw new Error('CO2 savings not recorded');
 
   // Outbound helper: the circular click must have opened its tab through openOutbound()
-  const outboundTab = await browser
-    .waitForTarget((t) => t.url().includes('backmarket.com'), { timeout: 5000 })
-    .catch(() => null);
   if (!outboundTab) throw new Error('Back Market tab was not opened by the circular button');
   const outboundUrl = new URL(outboundTab.url());
   if (outboundUrl.searchParams.get('q') !== 'ThinkPad T14') {
