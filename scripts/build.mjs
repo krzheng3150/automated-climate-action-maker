@@ -90,6 +90,8 @@ const libBuildOptions = {
     'civic/topics': path.join(projectRoot, 'src/civic/topics.ts'),
     'civic/recommend': path.join(projectRoot, 'src/civic/recommend.ts'),
     'civic/data': path.join(projectRoot, 'src/civic/data.ts'),
+    'pillars/definitions': path.join(projectRoot, 'src/pillars/definitions.ts'),
+    'pillars/suppression': path.join(projectRoot, 'src/pillars/suppression.ts'),
   },
   bundle: true,
   format: 'esm',

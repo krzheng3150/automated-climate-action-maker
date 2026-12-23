@@ -13,7 +13,6 @@ import {
   detectPillar,
   detectProductCategory,
   isRecommendationSite,
-  RECOMMENDATION_HOSTS,
 } from './lib/pillar-adapter.mjs';
 
 console.log('[Test: Pillar Contract] Verifying detection, priority, and suppression...');
