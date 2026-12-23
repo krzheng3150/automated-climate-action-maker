@@ -662,9 +662,20 @@ async function main() {
   // Final dedup across all sources
   const deduped = dedup(allActions);
 
-  console.log(`\nTotal: ${deduped.length} unique civic actions`);
+  // Strip actions whose deadline has already passed
+  const now = Date.now();
+  const fresh = deduped.filter((a) => {
+    if (a.deadline && new Date(a.deadline).getTime() < now) return false;
+    return true;
+  });
+  const staleCount = deduped.length - fresh.length;
+  if (staleCount > 0) {
+    console.log(`  Stripped ${staleCount} already-expired action(s)`);
+  }
 
-  const moduleSource = generateModule(deduped);
+  console.log(`\nTotal: ${fresh.length} unique civic actions`);
+
+  const moduleSource = generateModule(fresh);
   writeFileSync(OUT_PATH, moduleSource, 'utf-8');
   console.log(`Written to ${OUT_PATH}`);
 }

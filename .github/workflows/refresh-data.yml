@@ -1,0 +1,59 @@
+name: Weekly Data Refresh
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'  # Every Monday at 9:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    name: Refresh Civic Data & Publish Patch
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_PAT }}
+
+      - name: Setup Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Fetch Fresh Civic Data
+        run: npm run refresh:data
+
+      - name: Check for Changes
+        id: changes
+        run: |
+          if git diff --quiet src/civic/data.ts src/civic/cities.ts manifest.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No data changes detected — skipping release."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            ACTIONS=$(node -p "require('./src/civic/data.ts'.replace('.ts','.ts')), void 0; const m = require('./manifest.json'); m.version")
+            echo "New data fetched — patch bump applied."
+          fi
+
+      - name: Run Tests
+        if: steps.changes.outputs.changed == 'true'
+        run: npm test
+
+      - name: Commit & Push
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          VERSION=$(node -p "require('./manifest.json').version")
+          git add src/civic/data.ts src/civic/cities.ts manifest.json CHANGELOG.md
+          git commit -m "data refresh v${VERSION}: updated civic actions and cities"
+          git push origin master
