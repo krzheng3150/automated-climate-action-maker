@@ -98,10 +98,11 @@ try {
   const clickedText = await shadowC.$eval('.circular-btn.clicked', (el) => el.textContent);
   console.log('[3/4] Scenario C circular interaction succeeded:', clickedText);
 
-  // Capture the Back Market tab immediately after the click, before other tests
-  // can cause CI to GC the offline tab.
+  // Capture the Back Market tab soon after the click. The tab opens via window.open
+  // with noopener, so its URL starts as about:blank until request interception serves
+  // the stub page. waitForTarget polls until the URL settles.
   const outboundTab = await browser
-    .waitForTarget((t) => t.url().includes('backmarket.com'), { timeout: 5000 })
+    .waitForTarget((t) => t.url().includes('backmarket.com'), { timeout: 10000 })
     .catch(() => null);
 
   // 3b. Food: a recipe page gets one swap card, computed in the background from the page's own text

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.15.0 — Dec 23, 2026
+- **Improved:** Civic actions are now classified by topic using AI (Haiku 5.5) at build time — "Sustainability Book Club" now surfaces for learning instead of generic policy, and every action gets more accurate topic tags
+- **Improved:** Civic nudges now trigger on 25 news sites (up from 4), 16 climate path keywords (up from 2), and 11 Reddit subreddits (up from 1)
+- **Improved:** Shopping nudges correctly identify 28 fashion and 10 home retailers — sites like J.Crew, Adidas, and Restoration Hardware no longer show electronics messaging
+- **New:** Amazon, Walmart, and Target product pages detect the correct department from the page title — a book on Amazon now shows "Buy Used" with ThriftBooks, not "Find Refurbished" with Back Market
+
 ## v1.14.0 — Dec 23, 2026
 - **New:** Settings and preferences now sync across Chrome browsers via your Google account — city, region, nudge frequency, and civic interaction history carry over automatically
 - **Improved:** Civic action data refreshes weekly, ensuring expired events and closed petitions are never shown
