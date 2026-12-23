@@ -288,13 +288,23 @@ export function detectProductCategory(hostname: string, pathname: string): Produ
       hostname.includes('nike.com') || hostname.includes('gap.com') ||
       hostname.includes('oldnavy.com') || hostname.includes('asos.com') ||
       hostname.includes('shein.com') || hostname.includes('uniqlo.com') ||
-      hostname.includes('forever21.com') || hostname.includes('lululemon.com')) {
+      hostname.includes('forever21.com') || hostname.includes('lululemon.com') ||
+      hostname.includes('jcrew.com') || hostname.includes('bananarepublic.com') ||
+      hostname.includes('urbanoutfitters.com') || hostname.includes('anthropologie.com') ||
+      hostname.includes('freepeople.com') || hostname.includes('abercrombie.com') ||
+      hostname.includes('ae.com') || hostname.includes('express.com') ||
+      hostname.includes('mango.com') || hostname.includes('adidas.com') ||
+      hostname.includes('puma.com') || hostname.includes('underarmour.com') ||
+      hostname.includes('newbalance.com') || hostname.includes('reebok.com') ||
+      hostname.includes('brooksbrothers.com') || hostname.includes('rei.com')) {
     return 'fashion';
   }
   if (hostname.includes('barnesandnoble.com')) return 'books';
   if (hostname.includes('wayfair.com') || hostname.includes('ikea.com') ||
       hostname.includes('potterybarn.com') || hostname.includes('crateandbarrel.com') ||
-      hostname.includes('westelm.com') || hostname.includes('overstock.com')) {
+      hostname.includes('westelm.com') || hostname.includes('overstock.com') ||
+      hostname.includes('restorationhardware.com') || hostname.includes('cb2.com') ||
+      hostname.includes('article.com') || hostname.includes('worldmarket.com')) {
     return 'home';
   }
 

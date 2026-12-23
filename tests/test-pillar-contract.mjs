@@ -174,6 +174,23 @@ const categoryTests = [
   ['uniqlo.com', '/us/product/123', 'fashion'],
   ['forever21.com', '/product/item', 'fashion'],
   ['lululemon.com', '/shop/p/item', 'fashion'],
+  // Fashion (expanded)
+  ['jcrew.com', '/p/shirt-123', 'fashion'],
+  ['bananarepublic.com', '/product/dress', 'fashion'],
+  ['urbanoutfitters.com', '/shop/product-name', 'fashion'],
+  ['anthropologie.com', '/shop/product-name', 'fashion'],
+  ['freepeople.com', '/shop/product', 'fashion'],
+  ['abercrombie.com', '/shop/us/p/item', 'fashion'],
+  ['ae.com', '/product/shirt', 'fashion'],
+  ['express.com', '/product/item', 'fashion'],
+  ['mango.com', '/us/product-name', 'fashion'],
+  ['adidas.com', '/product-name.html', 'fashion'],
+  ['puma.com', '/us/en/product/shoes', 'fashion'],
+  ['underarmour.com', '/p/shoes/item', 'fashion'],
+  ['newbalance.com', '/product/shoe', 'fashion'],
+  ['reebok.com', '/product/item', 'fashion'],
+  ['brooksbrothers.com', '/product/shirt', 'fashion'],
+  ['rei.com', '/product/123/jacket', 'fashion'],
   // Books (by domain)
   ['barnesandnoble.com', '/w/book', 'books'],
   // Home (by domain)
@@ -183,6 +200,11 @@ const categoryTests = [
   ['crateandbarrel.com', '/product/item', 'home'],
   ['westelm.com', '/product/item', 'home'],
   ['overstock.com', '/product/item', 'home'],
+  // Home (expanded)
+  ['restorationhardware.com', '/catalog/product/item', 'home'],
+  ['cb2.com', '/product/item', 'home'],
+  ['article.com', '/product/sofa', 'home'],
+  ['worldmarket.com', '/product/item', 'home'],
   // Path-based fallbacks (generic domains like amazon)
   ['amazon.com', '/clothing/womens/dress', 'fashion'],
   ['amazon.com', '/books/kindle/item', 'books'],
