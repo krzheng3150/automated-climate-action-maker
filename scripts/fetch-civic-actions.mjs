@@ -9,6 +9,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import Anthropic from '@anthropic-ai/sdk';
 
 const __filename = fileURLToPath(import.meta.url);
 const projectRoot = path.resolve(path.dirname(__filename), '..');
@@ -572,6 +573,78 @@ function getCuratedActions() {
 }
 
 // ---------------------------------------------------------------------------
+// AI-powered topic classification (Haiku 5.5, build-time only)
+// ---------------------------------------------------------------------------
+
+const TOPIC_TAXONOMY = [
+  'energy', 'transport', 'built-environment', 'food-land', 'nature',
+  'industry-materials', 'policy', 'community', 'professional',
+  'hands-on', 'advocacy', 'learning', 'creative',
+];
+
+const CLASSIFY_SYSTEM = `You classify civic actions into climate topics.
+Given a numbered list of action titles, return a JSON array where each element
+is an object with "index" (the number) and "topics" (1-3 topics from this list):
+${TOPIC_TAXONOMY.join(', ')}
+
+Pick the most specific topics. "advocacy" = petitions/campaigns urging action.
+"policy" = government regulation/legislation. Both can co-occur.
+Return ONLY the JSON array, no other text.`;
+
+async function classifyBatch(client, titles) {
+  const numbered = titles.map((t, i) => `${i + 1}. ${t}`).join('\n');
+  const response = await client.messages.create({
+    model: 'claude-haiku-5-5',
+    max_tokens: 2000,
+    system: CLASSIFY_SYSTEM,
+    messages: [{ role: 'user', content: numbered }],
+  });
+  const textBlock = response.content.find((b) => b.type === 'text');
+  if (!textBlock) throw new Error('No text block in response');
+  const text = textBlock.text.trim();
+  const jsonMatch = text.match(/\[[\s\S]*\]/);
+  if (!jsonMatch) throw new Error('No JSON array in response');
+  return JSON.parse(jsonMatch[0]);
+}
+
+async function classifyActionsWithAI(actions) {
+  let client;
+  try {
+    client = new Anthropic();
+  } catch {
+    console.warn('  AI classify: no Anthropic credentials, using keyword fallback');
+    return;
+  }
+
+  const BATCH_SIZE = 25;
+  let classified = 0;
+
+  for (let i = 0; i < actions.length; i += BATCH_SIZE) {
+    const batch = actions.slice(i, i + BATCH_SIZE);
+    const titles = batch.map((a) => a.title);
+    try {
+      const results = await classifyBatch(client, titles);
+      for (const r of results) {
+        const idx = r.index - 1;
+        if (idx < 0 || idx >= batch.length) continue;
+        const validTopics = (r.topics || []).filter((t) => TOPIC_TAXONOMY.includes(t));
+        if (validTopics.length === 0) continue;
+        const topicMap = {};
+        validTopics.forEach((t, rank) => {
+          topicMap[t] = Number((0.9 - rank * 0.15).toFixed(2));
+        });
+        batch[idx].topics = topicMap;
+        classified++;
+      }
+    } catch (err) {
+      console.warn(`  AI classify batch ${Math.floor(i / BATCH_SIZE) + 1} failed: ${err.message}`);
+    }
+  }
+
+  console.log(`  AI classified ${classified}/${actions.length} actions`);
+}
+
+// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
@@ -674,6 +747,9 @@ async function main() {
   }
 
   console.log(`\nTotal: ${fresh.length} unique civic actions`);
+
+  // AI-powered topic classification (gracefully falls back to keyword matching)
+  await classifyActionsWithAI(fresh);
 
   const moduleSource = generateModule(fresh);
   writeFileSync(OUT_PATH, moduleSource, 'utf-8');

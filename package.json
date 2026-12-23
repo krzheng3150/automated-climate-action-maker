@@ -43,6 +43,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@types/chrome": "^0.0.280",
     "esbuild": "^0.25.0",
     "puppeteer": "^25.12.0",

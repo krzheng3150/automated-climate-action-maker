@@ -31,6 +31,8 @@ jobs:
 
       - name: Fetch Fresh Civic Data
         run: npm run refresh:data
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 
       - name: Check for Changes
         id: changes
