@@ -1,0 +1,280 @@
+/**
+ * Pillar Contract Tests — behavioral regression net for the content.ts refactor.
+ *
+ * Tests the detection, priority, product category, and suppression logic
+ * that must be preserved when content.ts is split into pillar modules.
+ *
+ * Before refactor: imports from pillar-adapter which re-exports current logic.
+ * After refactor:  pillar-adapter re-points to the new pillar modules.
+ * These tests NEVER change — only the adapter does.
+ */
+
+import {
+  detectPillar,
+  detectProductCategory,
+  isRecommendationSite,
+  RECOMMENDATION_HOSTS,
+} from './lib/pillar-adapter.mjs';
+
+console.log('[Test: Pillar Contract] Verifying detection, priority, and suppression...');
+
+let failures = 0;
+let passes = 0;
+
+function assert(condition, message) {
+  if (!condition) {
+    console.error(`[FAIL] ${message}`);
+    failures++;
+  } else {
+    console.log(`[PASS] ${message}`);
+    passes++;
+  }
+}
+
+// ===========================================================================
+// 1. Civic detection
+// ===========================================================================
+console.log('\n--- Civic Detection ---');
+
+const civicUrls = [
+  ['https://www.theguardian.com/environment/climate-crisis', 'civic', 'Guardian climate page'],
+  ['https://www.nytimes.com/section/climate', 'civic', 'NYT climate section'],
+  ['https://www.bbc.co.uk/news/science/climate-change', 'civic', 'BBC climate path'],
+  ['https://www.washingtonpost.com/climate-environment/', 'civic', 'WaPo climate section'],
+  ['https://www.reddit.com/r/climate/hot', 'civic', 'Reddit r/climate'],
+  ['https://example.com/blog/climate-policy-update', 'civic', 'Generic site with /climate in path'],
+  ['https://example.com/global-warming-report', 'civic', 'Generic site with global-warming in URL'],
+];
+
+for (const [url, expected, label] of civicUrls) {
+  assert(detectPillar(url) === expected, `${label}: ${url} → ${expected}`);
+}
+
+// Civic negative cases
+const notCivicUrls = [
+  ['https://www.reddit.com/r/programming', 'Reddit non-climate sub'],
+  ['https://www.theguardian.com/sport/football', 'Guardian non-climate section — still triggers because hostname match'],
+];
+// Note: theguardian.com triggers civic on ANY page due to hostname match — this IS current behavior
+assert(detectPillar('https://www.reddit.com/r/programming') === null, 'Reddit non-climate sub: no match');
+assert(detectPillar('https://www.theguardian.com/sport/football') === 'civic', 'Guardian non-climate page: still civic (hostname match)');
+
+// ===========================================================================
+// 2. Circular detection
+// ===========================================================================
+console.log('\n--- Circular Detection ---');
+
+const circularUrls = [
+  // Electronics
+  ['https://www.amazon.com/dp/B09V3KXJPB', 'circular', 'Amazon product page'],
+  ['https://www.bestbuy.com/site/product/12345', 'circular', 'Best Buy product page'],
+  ['https://www.newegg.com/p/N82E16834', 'circular', 'Newegg product page'],
+  // Fashion
+  ['https://www.nordstrom.com/s/item/12345', 'circular', 'Nordstrom product page'],
+  ['https://www.zara.com/us/en/p/shirt-123.html', 'circular', 'Zara product page'],
+  // Books
+  ['https://www.barnesandnoble.com/w/book-title-subtitle/123', 'circular', 'B&N product page (3-word slug)'],
+  // Home
+  ['https://www.ikea.com/us/en/p/chair-12345', 'circular', 'IKEA product page'],
+  ['https://www.wayfair.com/furniture/product-name.html', 'circular', 'Wayfair product page'],
+  // Generic product path signals
+  ['https://www.walmart.com/ip/item-name/12345', 'circular', 'Walmart /ip/ path'],
+  ['https://www.target.com/p/item-name', 'circular', 'Target /p/ path'],
+  ['https://www.amazon.com/gp/product/B09V3KXJPB', 'circular', 'Amazon /gp/product path'],
+  ['https://www.amazon.com/cart', 'circular', 'Amazon cart page'],
+  ['https://www.walmart.com/checkout', 'circular', 'Walmart checkout'],
+];
+
+for (const [url, expected, label] of circularUrls) {
+  assert(detectPillar(url) === expected, `${label}: ${url} → ${expected}`);
+}
+
+// Circular negative: homepages and landing pages (no product path signal)
+const notCircularHomepages = [
+  ['https://www.amazon.com/', 'Amazon homepage'],
+  ['https://www.bestbuy.com/', 'Best Buy homepage'],
+  ['https://www.ikea.com/', 'IKEA homepage'],
+  ['https://www.walmart.com/browse/electronics', 'Walmart browse page'],
+];
+
+for (const [url, label] of notCircularHomepages) {
+  assert(detectPillar(url) === null, `${label}: no product path → null`);
+}
+
+// ===========================================================================
+// 3. Priority: civic beats circular
+// ===========================================================================
+console.log('\n--- Priority ---');
+
+// A URL that matches BOTH civic (has /climate) and circular (has /product)
+assert(
+  detectPillar('https://www.theguardian.com/climate/product-review/12345') === 'civic',
+  'Civic beats circular: guardian.com with /climate AND /product → civic wins'
+);
+
+// A URL on a news site with a product path pattern — civic host wins
+assert(
+  detectPillar('https://www.nytimes.com/shopping/dp/best-products') === 'civic',
+  'NYT with /dp/ path → civic wins (host match)'
+);
+
+// Shopping site with /climate in path — civic check runs first on full URL
+assert(
+  detectPillar('https://www.amazon.com/climate-books') === 'civic',
+  'Amazon /climate-books: url.includes("/climate") fires civic before shopping check'
+);
+
+assert(
+  detectPillar('https://www.amazon.com/s?k=climate') === null,
+  'Amazon search for "climate": query param not in path, no product path → null'
+);
+
+// ===========================================================================
+// 4. Product category detection
+// ===========================================================================
+console.log('\n--- Product Category ---');
+
+const categoryTests = [
+  // Electronics (by domain)
+  ['bestbuy.com', '/product/123', 'electronics'],
+  ['apple.com', '/shop/buy-mac', 'electronics'],
+  ['newegg.com', '/p/N82E16834', 'electronics'],
+  ['bhphotovideo.com', '/c/product/123', 'electronics'],
+  // Fashion (by domain)
+  ['nordstrom.com', '/s/dress-123', 'fashion'],
+  ['macys.com', '/shop/product', 'fashion'],
+  ['hm.com', '/en/product/123', 'fashion'],
+  ['zara.com', '/p/shirt', 'fashion'],
+  ['nike.com', '/t/shoe-123', 'fashion'],
+  ['gap.com', '/browse/product', 'fashion'],
+  ['oldnavy.com', '/shop/p/item', 'fashion'],
+  ['asos.com', '/product/123', 'fashion'],
+  ['shein.com', '/product/item', 'fashion'],
+  ['uniqlo.com', '/us/product/123', 'fashion'],
+  ['forever21.com', '/product/item', 'fashion'],
+  ['lululemon.com', '/shop/p/item', 'fashion'],
+  // Books (by domain)
+  ['barnesandnoble.com', '/w/book', 'books'],
+  // Home (by domain)
+  ['wayfair.com', '/furniture/product', 'home'],
+  ['ikea.com', '/product/shelf', 'home'],
+  ['potterybarn.com', '/product/item', 'home'],
+  ['crateandbarrel.com', '/product/item', 'home'],
+  ['westelm.com', '/product/item', 'home'],
+  ['overstock.com', '/product/item', 'home'],
+  // Path-based fallbacks (generic domains like amazon)
+  ['amazon.com', '/clothing/womens/dress', 'fashion'],
+  ['amazon.com', '/books/kindle/item', 'books'],
+  ['amazon.com', '/furniture/bed-bath/item', 'home'],
+  ['amazon.com', '/dp/B09V3KXJPB', 'electronics'],  // default
+  ['walmart.com', '/ip/something', 'electronics'],    // default
+];
+
+for (const [host, path, expected] of categoryTests) {
+  const result = detectProductCategory(host, path);
+  assert(result === expected, `${host}${path} → ${expected} (got ${result})`);
+}
+
+// ===========================================================================
+// 5. Recommendation-site suppression
+// ===========================================================================
+console.log('\n--- Recommendation Site Suppression ---');
+
+// Partner sites — should be suppressed
+const suppressedHosts = [
+  ['backmarket.com', 'Back Market (partner)'],
+  ['www.backmarket.com', 'Back Market with www'],
+  ['swappa.com', 'Swappa (partner)'],
+  ['thredup.com', 'ThredUp (partner)'],
+  ['poshmark.com', 'Poshmark (partner)'],
+  ['depop.com', 'Depop (partner)'],
+  ['thriftbooks.com', 'ThriftBooks (partner)'],
+  ['betterworldbooks.com', 'Better World Books (partner)'],
+  ['chairish.com', 'Chairish (partner)'],
+  ['aptdeco.com', 'AptDeco (partner)'],
+];
+
+for (const [host, label] of suppressedHosts) {
+  assert(isRecommendationSite(host) === true, `${label}: ${host} → suppressed`);
+}
+
+// Civic fallback platforms — should be suppressed
+const civicSuppressed = [
+  ['350.org', '350.org'],
+  ['www.sierraclub.org', 'Sierra Club'],
+  ['leadnow.ca', 'Leadnow'],
+  ['petition.parliament.uk', 'UK Parliament Petitions'],
+  ['secure.avaaz.org', 'Avaaz'],
+];
+
+for (const [host, label] of civicSuppressed) {
+  assert(isRecommendationSite(host) === true, `${label}: ${host} → suppressed`);
+}
+
+// Trigger sites — should NOT be suppressed (they trigger nudges, not receive them)
+const notSuppressed = [
+  ['amazon.com', 'Amazon (trigger site)'],
+  ['www.amazon.com', 'Amazon with www'],
+  ['bestbuy.com', 'Best Buy (trigger site)'],
+  ['theguardian.com', 'Guardian (trigger site)'],
+  ['google.com', 'Google (unrelated)'],
+  ['github.com', 'GitHub (unrelated)'],
+  ['walmart.com', 'Walmart (trigger site)'],
+  ['nytimes.com', 'NYT (trigger site)'],
+];
+
+for (const [host, label] of notSuppressed) {
+  assert(isRecommendationSite(host) === false, `${label}: ${host} → NOT suppressed`);
+}
+
+// Subdomain matching
+assert(isRecommendationSite('shop.backmarket.com') === true, 'Subdomain of partner: suppressed');
+assert(isRecommendationSite('evilbackmarket.com') === false, 'Lookalike of partner: NOT suppressed');
+
+// ===========================================================================
+// 6. Forced scenarios
+// ===========================================================================
+console.log('\n--- Forced Scenarios ---');
+
+assert(
+  detectPillar('https://example.com/?acam_scenario=a') === 'civic',
+  'Forced scenario=a on generic page → civic'
+);
+assert(
+  detectPillar('https://example.com/?acam_scenario=c') === 'circular',
+  'Forced scenario=c on generic page → circular'
+);
+assert(
+  detectPillar('https://www.amazon.com/?scenario=a') === 'civic',
+  'Forced scenario=a on shopping page → civic (force overrides)'
+);
+assert(
+  detectPillar('https://www.theguardian.com/climate?scenario=c') === 'circular',
+  'Forced scenario=c on civic page → circular (force overrides)'
+);
+
+// ===========================================================================
+// 7. Food detection (match-all, suppressed by other pillars)
+// ===========================================================================
+console.log('\n--- Food Eligibility ---');
+
+// Food's match() returns {} for ANY page — it's always eligible
+// But it only fires when no other pillar matched
+// These cases represent pages where food COULD fire (no civic/circular match)
+assert(
+  detectPillar('https://www.allrecipes.com/recipe/chili') === null,
+  'Recipe site with no civic/circular match → null (food detection is content-based, not URL)'
+);
+
+// Food fires on these pages IF recipe content is detected, but that's a prepare() concern, not match()
+
+// ===========================================================================
+// Summary
+// ===========================================================================
+console.log(`\n${'='.repeat(60)}`);
+console.log(`Pillar Contract: ${passes} passed, ${failures} failed`);
+if (failures > 0) {
+  console.error('CONTRACT VIOLATIONS — fix before continuing refactor');
+  process.exit(1);
+}
+console.log('All behavioral contracts verified.\n');
