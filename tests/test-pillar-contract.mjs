@@ -45,6 +45,26 @@ const civicUrls = [
   ['https://www.reddit.com/r/climate/hot', 'civic', 'Reddit r/climate'],
   ['https://example.com/blog/climate-policy-update', 'civic', 'Generic site with /climate in path'],
   ['https://example.com/global-warming-report', 'civic', 'Generic site with global-warming in URL'],
+  // Expanded hostnames
+  ['https://www.cnn.com/2026/12/climate-report', 'civic', 'CNN climate article'],
+  ['https://www.reuters.com/business/environment/', 'civic', 'Reuters environment section'],
+  ['https://www.npr.org/sections/climate', 'civic', 'NPR climate section'],
+  ['https://www.cbc.ca/news/climate', 'civic', 'CBC climate news'],
+  ['https://grist.org/energy/', 'civic', 'Grist energy article'],
+  ['https://insideclimatenews.org/article', 'civic', 'Inside Climate News'],
+  ['https://www.aljazeera.com/tag/climate-crisis', 'civic', 'Al Jazeera climate'],
+  // Expanded path keywords
+  ['https://example.com/news/environment/water-crisis', 'civic', 'Generic /environment path'],
+  ['https://example.com/sustainability/report', 'civic', 'Generic /sustainability path'],
+  ['https://example.com/net-zero-plan', 'civic', 'Generic net-zero path'],
+  ['https://example.com/fossil-fuel-divestment', 'civic', 'Generic fossil-fuel path'],
+  ['https://example.com/climate-change-impacts', 'civic', 'Generic climate-change path'],
+  ['https://example.com/climate-crisis-2026', 'civic', 'Generic climate-crisis path'],
+  // Expanded Reddit subreddits
+  ['https://www.reddit.com/r/environment/top', 'civic', 'Reddit r/environment'],
+  ['https://www.reddit.com/r/sustainability/', 'civic', 'Reddit r/sustainability'],
+  ['https://www.reddit.com/r/renewableenergy/new', 'civic', 'Reddit r/renewableenergy'],
+  ['https://www.reddit.com/r/zerowaste/', 'civic', 'Reddit r/zerowaste'],
 ];
 
 for (const [url, expected, label] of civicUrls) {

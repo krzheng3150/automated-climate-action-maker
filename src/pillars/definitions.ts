@@ -16,9 +16,47 @@ const CIVIC_HOSTNAMES = [
   'nytimes.com',
   'bbc.co',
   'washingtonpost.com',
+  'cnn.com',
+  'reuters.com',
+  'apnews.com',
+  'npr.org',
+  'cbc.ca',
+  'abcnews.go.com',
+  'nbcnews.com',
+  'independent.co.uk',
+  'theglobeandmail.com',
+  'thestar.com',
+  'abc.net.au',
+  'aljazeera.com',
+  'france24.com',
+  'dw.com',
+  'theverge.com',
+  'arstechnica.com',
+  'grist.org',
+  'insideclimatenews.org',
+  'carbonbrief.org',
+  'theconversation.com',
+  'vox.com',
 ];
 
-const CIVIC_PATH_KEYWORDS = ['/climate', 'global-warming'];
+const CIVIC_PATH_KEYWORDS = [
+  '/climate',
+  '/environment',
+  '/sustainability',
+  '/energy-transition',
+  '/green-energy',
+  '/net-zero',
+  '/pollution',
+  '/renewable',
+  '/fossil-fuel',
+  '/carbon',
+  '/biodiversity',
+  '/deforestation',
+  '/clean-energy',
+  'global-warming',
+  'climate-change',
+  'climate-crisis',
+];
 
 export function matchCivicPage(ctx: PageContext): Record<string, unknown> | null {
   const { hostname, href } = ctx;
@@ -27,8 +65,16 @@ export function matchCivicPage(ctx: PageContext): Record<string, unknown> | null
     if (hostname.includes(h)) return { via: 'hostname', host: h };
   }
 
-  if (hostname.includes('reddit.com') && ctx.pathname.includes('/r/climate')) {
-    return { via: 'subreddit' };
+  if (hostname.includes('reddit.com')) {
+    const climateSubreddits = [
+      '/r/climate', '/r/environment', '/r/sustainability',
+      '/r/renewableenergy', '/r/zerowaste', '/r/solarpunk',
+      '/r/climatechange', '/r/energy', '/r/electricvehicles',
+      '/r/conservation', '/r/greeninvestor',
+    ];
+    for (const sub of climateSubreddits) {
+      if (ctx.pathname.includes(sub)) return { via: 'subreddit', subreddit: sub };
+    }
   }
 
   for (const kw of CIVIC_PATH_KEYWORDS) {
