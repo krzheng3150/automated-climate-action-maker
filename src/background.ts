@@ -3,6 +3,10 @@
 import {
   DEFAULT_SCAN_CONFIG,
   STORAGE_KEYS,
+  acamGet,
+  acamSet,
+  acamRemove,
+  isSyncKey,
   aggregateIncrementalVisits,
   appendCivicInteraction,
   appendFeedbackEntry,
@@ -67,15 +71,34 @@ function reportFoodDataStatus(): void {
 
 async function runStorageMigration(): Promise<void> {
   try {
-    const allData = await chrome.storage.local.get(null);
+    const allData = await acamGet(null);
     const { updatedState, result } = migrateStorageState(allData);
     if (result.migrated) {
-      await chrome.storage.local.set(updatedState);
+      await acamSet(updatedState);
       recordDiagnostic({
         source: 'background',
         level: 'info',
         event: 'STORAGE_MIGRATED',
         details: `Migrated schema v${result.fromVersion} -> v${result.toVersion} (${result.keysUpdated.length} keys)`,
+      });
+    }
+
+    // One-time: promote sync-eligible keys from local to sync storage
+    const localData = await chrome.storage.local.get(null);
+    const syncPromotion: Record<string, unknown> = {};
+    for (const key of Object.keys(localData)) {
+      if (isSyncKey(key) && localData[key] !== undefined) {
+        syncPromotion[key] = localData[key];
+      }
+    }
+    if (Object.keys(syncPromotion).length > 0) {
+      await chrome.storage.sync.set(syncPromotion);
+      await chrome.storage.local.remove(Object.keys(syncPromotion));
+      recordDiagnostic({
+        source: 'background',
+        level: 'info',
+        event: 'SYNC_PROMOTION',
+        details: `Promoted ${Object.keys(syncPromotion).length} keys to sync storage`,
       });
     }
   } catch (err) {
@@ -94,7 +117,7 @@ const CONSERVATIVE_ALARM_NAME = 'acam-conservative-sync';
 
 async function getPendingVisits(): Promise<VisitedDomainDelta[]> {
   try {
-    const data = await chrome.storage.local.get(STORAGE_KEYS.PENDING_VISITS);
+    const data = await acamGet(STORAGE_KEYS.PENDING_VISITS);
     const visits = data[STORAGE_KEYS.PENDING_VISITS];
     return Array.isArray(visits) ? (visits as VisitedDomainDelta[]) : [];
   } catch {
@@ -105,12 +128,12 @@ async function getPendingVisits(): Promise<VisitedDomainDelta[]> {
 async function appendPendingVisit(visit: VisitedDomainDelta): Promise<number> {
   const current = await getPendingVisits();
   current.push(visit);
-  await chrome.storage.local.set({ [STORAGE_KEYS.PENDING_VISITS]: current });
+  await acamSet({ [STORAGE_KEYS.PENDING_VISITS]: current });
   return current.length;
 }
 
 async function clearPendingVisits(): Promise<void> {
-  await chrome.storage.local.remove(STORAGE_KEYS.PENDING_VISITS);
+  await acamRemove(STORAGE_KEYS.PENDING_VISITS);
 }
 
 async function configureConservativeAlarm(enabled: boolean): Promise<void> {
@@ -131,7 +154,7 @@ async function flushPendingVisits(mode: IngestionMode = 'event_driven_stream'): 
   await clearPendingVisits();
 
   try {
-    const data = await chrome.storage.local.get([
+    const data = await acamGet([
       STORAGE_KEYS.FOOTPRINT_SNAPSHOT,
       STORAGE_KEYS.AUTO_SCAN_ENABLED,
     ]);
@@ -167,7 +190,7 @@ async function flushPendingVisits(mode: IngestionMode = 'event_driven_stream'): 
     snapshot.sources.history = updatedSlot;
     snapshot.platform.ingestionMode = mode;
 
-    await chrome.storage.local.set({
+    await acamSet({
       [STORAGE_KEYS.FOOTPRINT_SNAPSHOT]: snapshot,
       [STORAGE_KEYS.LAST_INCREMENTAL_TIMESTAMP]: Date.now(),
     });
@@ -210,7 +233,7 @@ async function refreshLocationEstimate(): Promise<void> {
   try {
     const estimate = await estimateUserLocation();
     if (estimate) {
-      await chrome.storage.local.set({ [STORAGE_KEYS.USER_LOCATION_ESTIMATE]: estimate });
+      await acamSet({ [STORAGE_KEYS.USER_LOCATION_ESTIMATE]: estimate });
       recordDiagnostic({
         source: 'background',
         level: 'info',
@@ -226,7 +249,7 @@ async function refreshLocationEstimate(): Promise<void> {
 async function refreshBrowsingProfile(): Promise<void> {
   try {
     const profile = await extractBrowsingProfile();
-    await chrome.storage.local.set({ [STORAGE_KEYS.BROWSING_PROFILE]: profile });
+    await acamSet({ [STORAGE_KEYS.BROWSING_PROFILE]: profile });
 
     const sp = profile.shoppingProfile;
     const topTopicEntries = (Object.entries(profile.topicSignals) as [string, number][])
@@ -265,7 +288,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 
 // React immediately to Auto-Scan toggle changes from popup
 chrome.storage.onChanged.addListener(async (changes, areaName) => {
-  if (areaName === 'local' && changes[STORAGE_KEYS.AUTO_SCAN_ENABLED]) {
+  if ((areaName === 'local' || areaName === 'sync') && changes[STORAGE_KEYS.AUTO_SCAN_ENABLED]) {
     const isEnabled = changes[STORAGE_KEYS.AUTO_SCAN_ENABLED].newValue !== false;
     await configureConservativeAlarm(isEnabled);
     if (!isEnabled) {
@@ -280,7 +303,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   }
   reportFoodDataStatus();
   await runStorageMigration();
-  const stored = await chrome.storage.local.get(STORAGE_KEYS.AUTO_SCAN_ENABLED);
+  const stored = await acamGet(STORAGE_KEYS.AUTO_SCAN_ENABLED);
   const autoScanEnabled = stored[STORAGE_KEYS.AUTO_SCAN_ENABLED] !== false;
   await configureConservativeAlarm(autoScanEnabled);
   chrome.alarms.create(LOCATION_ALARM_NAME, { delayInMinutes: 2, periodInMinutes: 360 });
@@ -295,7 +318,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 chrome.runtime.onStartup.addListener(async () => {
   reportFoodDataStatus();
   await runStorageMigration();
-  const stored = await chrome.storage.local.get(STORAGE_KEYS.AUTO_SCAN_ENABLED);
+  const stored = await acamGet(STORAGE_KEYS.AUTO_SCAN_ENABLED);
   const autoScanEnabled = stored[STORAGE_KEYS.AUTO_SCAN_ENABLED] !== false;
   await configureConservativeAlarm(autoScanEnabled);
   chrome.alarms.create(LOCATION_ALARM_NAME, { delayInMinutes: 2, periodInMinutes: 360 });
@@ -439,7 +462,7 @@ chrome.runtime.onConnect.addListener((port) => {
         extensionVersion: '1.0.0',
       });
 
-      await chrome.storage.local.set({
+      await acamSet({
         [STORAGE_KEYS.LAST_HISTORY_SCAN]: result,
         [STORAGE_KEYS.FOOTPRINT_SNAPSHOT]: footprintSnapshot,
       });
@@ -563,14 +586,12 @@ chrome.runtime.onMessage.addListener(
 
     if (message.type === 'GET_STATUS') {
       flushPendingVisits().then(() => {
-        chrome.storage.local
-          .get([
+        acamGet([
             STORAGE_KEYS.STATS,
             STORAGE_KEYS.LAST_HISTORY_SCAN,
             STORAGE_KEYS.FOOTPRINT_SNAPSHOT,
             STORAGE_KEYS.AUTO_SCAN_ENABLED,
-          ])
-          .then((data) => {
+          ]).then((data) => {
             sendResponse({
               status: 'active',
               stats: data[STORAGE_KEYS.STATS] || { greetingCount: 0, totalCo2SavedKg: 0, civicPoints: 0, actionsCount: 0 },
@@ -588,7 +609,7 @@ chrome.runtime.onMessage.addListener(
 );
 
 async function recordClimateAction(payload: RecordActionPayload): Promise<ACAMStats> {
-  const data = await chrome.storage.local.get(STORAGE_KEYS.STATS);
+  const data = await acamGet(STORAGE_KEYS.STATS);
   const stats: ACAMStats = data[STORAGE_KEYS.STATS] || {
     greetingCount: 0,
     totalCo2SavedKg: 0,
@@ -601,7 +622,7 @@ async function recordClimateAction(payload: RecordActionPayload): Promise<ACAMSt
   stats.actionsCount += 1;
   stats.greetingCount += 1;
 
-  await chrome.storage.local.set({ [STORAGE_KEYS.STATS]: stats });
+  await acamSet({ [STORAGE_KEYS.STATS]: stats });
 
   recordDiagnostic({
     source: 'background',
@@ -631,7 +652,7 @@ interface RecordFeedbackPayload {
 }
 
 async function recordFeedback(payload: RecordFeedbackPayload): Promise<ACAMStats> {
-  const data = await chrome.storage.local.get([STORAGE_KEYS.FEEDBACK_LOG, STORAGE_KEYS.STATS]);
+  const data = await acamGet([STORAGE_KEYS.FEEDBACK_LOG, STORAGE_KEYS.STATS]);
   const existing: RecommendationFeedback[] = Array.isArray(data[STORAGE_KEYS.FEEDBACK_LOG])
     ? data[STORAGE_KEYS.FEEDBACK_LOG]
     : [];
@@ -646,7 +667,7 @@ async function recordFeedback(payload: RecordFeedbackPayload): Promise<ACAMStats
   };
 
   const updated = appendFeedbackEntry(existing, entry);
-  await chrome.storage.local.set({ [STORAGE_KEYS.FEEDBACK_LOG]: updated });
+  await acamSet({ [STORAGE_KEYS.FEEDBACK_LOG]: updated });
 
   const stats = await recordClimateAction({
     actionId: `feedback_${payload.recId}`,
@@ -666,12 +687,12 @@ async function recordFeedback(payload: RecordFeedbackPayload): Promise<ACAMStats
 }
 
 async function recordCivicInteraction(entry: CivicInteractionEntry): Promise<void> {
-  const data = await chrome.storage.local.get(STORAGE_KEYS.CIVIC_INTERACTION_LOG);
+  const data = await acamGet(STORAGE_KEYS.CIVIC_INTERACTION_LOG);
   const existing: CivicInteractionEntry[] = Array.isArray(data[STORAGE_KEYS.CIVIC_INTERACTION_LOG])
     ? data[STORAGE_KEYS.CIVIC_INTERACTION_LOG]
     : [];
   const updated = appendCivicInteraction(existing, entry);
-  await chrome.storage.local.set({ [STORAGE_KEYS.CIVIC_INTERACTION_LOG]: updated });
+  await acamSet({ [STORAGE_KEYS.CIVIC_INTERACTION_LOG]: updated });
 
   recordDiagnostic({
     source: 'background',
@@ -682,7 +703,7 @@ async function recordCivicInteraction(entry: CivicInteractionEntry): Promise<voi
 }
 
 async function getInteractedCivicIds(): Promise<Set<string>> {
-  const data = await chrome.storage.local.get(STORAGE_KEYS.CIVIC_INTERACTION_LOG);
+  const data = await acamGet(STORAGE_KEYS.CIVIC_INTERACTION_LOG);
   const log: CivicInteractionEntry[] = Array.isArray(data[STORAGE_KEYS.CIVIC_INTERACTION_LOG])
     ? data[STORAGE_KEYS.CIVIC_INTERACTION_LOG]
     : [];
@@ -696,7 +717,7 @@ interface CivicActionsResult {
 }
 
 async function getCivicActionsForUser(pageUrl: string | null = null): Promise<CivicActionsResult> {
-  const data = await chrome.storage.local.get([
+  const data = await acamGet([
     STORAGE_KEYS.FOOTPRINT_SNAPSHOT,
     STORAGE_KEYS.USER_REGION_OVERRIDE,
     STORAGE_KEYS.USER_LOCATION_ESTIMATE,
@@ -783,7 +804,7 @@ const FLEXIBILITY_THRESHOLD = 0.3;
 const FLEXIBILITY_THRESHOLD_ACTIVE_CATEGORY = 0.15;
 
 async function checkSecondhandNudge(category?: string): Promise<{ show: boolean; flexibility: number }> {
-  const data = await chrome.storage.local.get(STORAGE_KEYS.BROWSING_PROFILE);
+  const data = await acamGet(STORAGE_KEYS.BROWSING_PROFILE);
   const profile = data[STORAGE_KEYS.BROWSING_PROFILE] as
     import('./browsing/profile').BrowsingProfile | undefined;
 

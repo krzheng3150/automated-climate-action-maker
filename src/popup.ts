@@ -2,6 +2,10 @@
 
 import {
   STORAGE_KEYS,
+  acamGet,
+  acamSet,
+  acamRemove,
+  isSyncKey,
   recordDiagnostic,
   type CivicInteractionEntry,
   type DiagnosticEntry,
@@ -99,7 +103,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function loadHistory(): Promise<void> {
-    const data = await chrome.storage.local.get(STORAGE_KEYS.CIVIC_INTERACTION_LOG);
+    const data = await acamGet(STORAGE_KEYS.CIVIC_INTERACTION_LOG);
     const entries = Array.isArray(data[STORAGE_KEYS.CIVIC_INTERACTION_LOG])
       ? (data[STORAGE_KEYS.CIVIC_INTERACTION_LOG] as CivicInteractionEntry[])
       : [];
@@ -107,7 +111,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === 'local' && changes[STORAGE_KEYS.CIVIC_INTERACTION_LOG]) {
+    if ((areaName === 'local' || areaName === 'sync') && changes[STORAGE_KEYS.CIVIC_INTERACTION_LOG]) {
       const newEntries = changes[STORAGE_KEYS.CIVIC_INTERACTION_LOG].newValue;
       renderHistory(Array.isArray(newEntries) ? newEntries : []);
     }
@@ -169,7 +173,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function loadDiagnostics(): Promise<void> {
-    const data = await chrome.storage.local.get(STORAGE_KEYS.DIAGNOSTICS_LOG);
+    const data = await acamGet(STORAGE_KEYS.DIAGNOSTICS_LOG);
     const logs = Array.isArray(data[STORAGE_KEYS.DIAGNOSTICS_LOG])
       ? (data[STORAGE_KEYS.DIAGNOSTICS_LOG] as DiagnosticEntry[])
       : [];
@@ -177,7 +181,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   copyDiagBtn?.addEventListener('click', async () => {
-    const data = await chrome.storage.local.get(STORAGE_KEYS.DIAGNOSTICS_LOG);
+    const data = await acamGet(STORAGE_KEYS.DIAGNOSTICS_LOG);
     const logs = Array.isArray(data[STORAGE_KEYS.DIAGNOSTICS_LOG])
       ? data[STORAGE_KEYS.DIAGNOSTICS_LOG]
       : [];
@@ -196,7 +200,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   clearDiagBtn?.addEventListener('click', async () => {
-    await chrome.storage.local.set({ [STORAGE_KEYS.DIAGNOSTICS_LOG]: [] });
+    await acamSet({ [STORAGE_KEYS.DIAGNOSTICS_LOG]: [] });
     renderDiagnostics([]);
   });
 
@@ -219,7 +223,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function loadNudgeOverrides(): Promise<void> {
     if (!nudgeOverridesListEl) return;
-    const data = await chrome.storage.local.get(STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES);
+    const data = await acamGet(STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES);
     const overrides: Record<string, number> = data[STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES] ?? {};
     const entries = Object.entries(overrides);
 
@@ -253,10 +257,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       resetBtn.className = 'nudge-reset-btn';
       resetBtn.textContent = 'Reset';
       resetBtn.addEventListener('click', async () => {
-        const fresh = await chrome.storage.local.get(STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES);
+        const fresh = await acamGet(STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES);
         const current: Record<string, number> = fresh[STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES] ?? {};
         delete current[category];
-        await chrome.storage.local.set({ [STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES]: current });
+        await acamSet({ [STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES]: current });
         await loadNudgeOverrides();
       });
 
@@ -269,7 +273,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === 'local' && changes[STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES]) {
+    if ((areaName === 'local' || areaName === 'sync') && changes[STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES]) {
       loadNudgeOverrides();
     }
   });
@@ -287,7 +291,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function loadGlobalFrequency(): Promise<void> {
     if (!globalFreqDialEl) return;
-    const data = await chrome.storage.local.get(STORAGE_KEYS.NUDGE_GLOBAL_FREQUENCY);
+    const data = await acamGet(STORAGE_KEYS.NUDGE_GLOBAL_FREQUENCY);
     const current: number | undefined = data[STORAGE_KEYS.NUDGE_GLOBAL_FREQUENCY];
 
     globalFreqDialEl.replaceChildren();
@@ -306,7 +310,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           sibling.classList.remove('active');
         }
         btn.classList.add('active');
-        await chrome.storage.local.set({
+        await acamSet({
           [STORAGE_KEYS.NUDGE_GLOBAL_FREQUENCY]: preset.hours,
         });
       });
@@ -332,7 +336,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function loadCachedScan(): Promise<void> {
-    const data = await chrome.storage.local.get(STORAGE_KEYS.LAST_HISTORY_SCAN);
+    const data = await acamGet(STORAGE_KEYS.LAST_HISTORY_SCAN);
     const cached = data[STORAGE_KEYS.LAST_HISTORY_SCAN] as HistoryScanResult | undefined;
     if (cached) {
       if (stepTitle) stepTitle.textContent = 'Last Scan Loaded';
@@ -407,7 +411,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   resetYes?.addEventListener('click', async () => {
-    await chrome.storage.local.remove([
+    await acamRemove([
       STORAGE_KEYS.LAST_HISTORY_SCAN,
       STORAGE_KEYS.FOOTPRINT_SNAPSHOT,
       STORAGE_KEYS.LAST_INCREMENTAL_TIMESTAMP,

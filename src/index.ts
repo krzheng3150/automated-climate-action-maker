@@ -362,6 +362,62 @@ export const STORAGE_KEYS = {
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
 
+const SYNC_KEY_SET = new Set<string>([
+  STORAGE_KEYS.STATS,
+  STORAGE_KEYS.USER_REGION_OVERRIDE,
+  STORAGE_KEYS.USER_CITY_OVERRIDE,
+  STORAGE_KEYS.NUDGE_GLOBAL_FREQUENCY,
+  STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES,
+  STORAGE_KEYS.CIVIC_INTERACTION_LOG,
+  STORAGE_KEYS.AUTO_SCAN_ENABLED,
+]);
+
+export function isSyncKey(key: string): boolean {
+  return SYNC_KEY_SET.has(key);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function acamGet(keys: string | string[] | null): Promise<Record<string, any>> {
+  if (keys === null) {
+    const [syncData, localData] = await Promise.all([
+      chrome.storage.sync.get(null),
+      chrome.storage.local.get(null),
+    ]);
+    return { ...localData, ...syncData };
+  }
+  const keyArr = Array.isArray(keys) ? keys : [keys];
+  const syncKeys = keyArr.filter((k) => SYNC_KEY_SET.has(k));
+  const localKeys = keyArr.filter((k) => !SYNC_KEY_SET.has(k));
+  const [syncData, localData] = await Promise.all([
+    syncKeys.length > 0 ? chrome.storage.sync.get(syncKeys) : {},
+    localKeys.length > 0 ? chrome.storage.local.get(localKeys) : {},
+  ]);
+  return { ...syncData, ...localData };
+}
+
+export async function acamSet(items: Record<string, unknown>): Promise<void> {
+  const syncItems: Record<string, unknown> = {};
+  const localItems: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(items)) {
+    if (SYNC_KEY_SET.has(k)) syncItems[k] = v;
+    else localItems[k] = v;
+  }
+  await Promise.all([
+    Object.keys(syncItems).length > 0 ? chrome.storage.sync.set(syncItems) : Promise.resolve(),
+    Object.keys(localItems).length > 0 ? chrome.storage.local.set(localItems) : Promise.resolve(),
+  ]);
+}
+
+export async function acamRemove(keys: string | string[]): Promise<void> {
+  const keyArr = Array.isArray(keys) ? keys : [keys];
+  const syncKeys = keyArr.filter((k) => SYNC_KEY_SET.has(k));
+  const localKeys = keyArr.filter((k) => !SYNC_KEY_SET.has(k));
+  await Promise.all([
+    syncKeys.length > 0 ? chrome.storage.sync.remove(syncKeys) : Promise.resolve(),
+    localKeys.length > 0 ? chrome.storage.local.remove(localKeys) : Promise.resolve(),
+  ]);
+}
+
 // ============================================================================
 // 7.1. Nudge Cooldown Resolution (Pure, Browser-Agnostic)
 // ============================================================================

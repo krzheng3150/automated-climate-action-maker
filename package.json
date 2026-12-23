@@ -20,6 +20,7 @@
     "test:civic": "npm run build && node tests/test-civic.mjs",
     "test:nudge": "npm run build && node tests/test-nudge-cooldown.mjs",
     "test:pillars": "npm run build && node tests/test-pillar-contract.mjs",
+    "test:sync": "npm run build && node tests/test-storage-sync.mjs",
     "bump:data": "node scripts/bump-data-version.mjs",
     "bump:minor": "node scripts/bump-minor-version.mjs",
     "refresh:data": "node scripts/fetch-civic-actions.mjs && node scripts/fetch-cities.mjs && node scripts/bump-data-version.mjs",
@@ -38,7 +39,7 @@
     "generate:store-assets": "node scripts/generate-store-assets.mjs",
     "check:static": "node scripts/check-static.mjs",
     "check:runtime": "npm run build && node tests/test-runtime-guardrails.mjs",
-    "check:guardrails": "npm run typecheck && npm run check:static && npm run test:migration && npm run test:diagnostics && npm run test:outbound && npm run test:food && npm run test:foodparser && npm run test:swaps && npm run test:civic && npm run test:nudge && npm run test:pillars && npm run check:runtime",
+    "check:guardrails": "npm run typecheck && npm run check:static && npm run test:migration && npm run test:diagnostics && npm run test:outbound && npm run test:food && npm run test:foodparser && npm run test:swaps && npm run test:civic && npm run test:nudge && npm run test:pillars && npm run test:sync && npm run check:runtime",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

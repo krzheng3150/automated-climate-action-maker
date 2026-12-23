@@ -1,6 +1,6 @@
 /// <reference types="chrome" />
 
-import { STORAGE_KEYS } from './index';
+import { STORAGE_KEYS, acamGet, acamSet, acamRemove } from './index';
 import { searchCities, CITIES, type GazetteerCity } from './civic/cities';
 import { TIMEZONE_COORDS } from './civic/region';
 
@@ -57,7 +57,7 @@ export interface CityPickerOptions {
 export async function mountCityPicker(opts: CityPickerOptions): Promise<void> {
   const { container, onSelect, showGeolocation = true, startLocked = false } = opts;
 
-  const storageData = await chrome.storage.local.get([
+  const storageData = await acamGet([
     STORAGE_KEYS.USER_CITY_OVERRIDE,
     GEO_DENIED_KEY,
   ]);
@@ -75,7 +75,7 @@ export async function mountCityPicker(opts: CityPickerOptions): Promise<void> {
         country: tzCity.country,
         source: 'timezone-default',
       };
-      await chrome.storage.local.set({ [STORAGE_KEYS.USER_CITY_OVERRIDE]: saved });
+      await acamSet({ [STORAGE_KEYS.USER_CITY_OVERRIDE]: saved });
       onSelect?.(saved);
     }
   }
@@ -203,7 +203,7 @@ export async function mountCityPicker(opts: CityPickerOptions): Promise<void> {
               country: nearest.country,
               source: 'geolocation',
             };
-            await chrome.storage.local.set({
+            await acamSet({
               [STORAGE_KEYS.USER_CITY_OVERRIDE]: override,
               [GEO_DENIED_KEY]: false,
             });
@@ -221,7 +221,7 @@ export async function mountCityPicker(opts: CityPickerOptions): Promise<void> {
         },
         async (err) => {
           if (err.code === 1) {
-            await chrome.storage.local.set({ [GEO_DENIED_KEY]: true });
+            await acamSet({ [GEO_DENIED_KEY]: true });
             geoBtn.disabled = true;
             geoBtn.textContent = 'Location blocked';
             geoHint.textContent = 'To re-enable: click the lock icon in the address bar → Site settings → Location → Allow, then reload this page';
@@ -309,7 +309,7 @@ export async function mountCityPicker(opts: CityPickerOptions): Promise<void> {
       country: city.country,
       source: 'typeahead',
     };
-    await chrome.storage.local.set({ [STORAGE_KEYS.USER_CITY_OVERRIDE]: override });
+    await acamSet({ [STORAGE_KEYS.USER_CITY_OVERRIDE]: override });
     input.value = `${city.name}, ${city.country}`;
     clearBtn.hidden = false;
     statusEl.textContent = `Set to ${city.name}`;
@@ -382,7 +382,7 @@ export async function mountCityPicker(opts: CityPickerOptions): Promise<void> {
   });
 
   clearBtn.addEventListener('click', async () => {
-    await chrome.storage.local.remove(STORAGE_KEYS.USER_CITY_OVERRIDE);
+    await acamRemove(STORAGE_KEYS.USER_CITY_OVERRIDE);
     input.value = '';
     clearBtn.hidden = true;
     statusEl.textContent = 'City cleared';

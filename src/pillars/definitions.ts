@@ -1,6 +1,6 @@
 /// <reference types="chrome" />
 
-import { FEEDBACK_APPS_SCRIPT_URL, formatFeedbackTSV, recordDiagnostic, resolveNudgeCooldown, STORAGE_KEYS, type FeedbackMeta } from '../index';
+import { FEEDBACK_APPS_SCRIPT_URL, formatFeedbackTSV, recordDiagnostic, resolveNudgeCooldown, STORAGE_KEYS, acamGet, acamSet, type FeedbackMeta } from '../index';
 import { buildSearchUrl, openOutbound, partnersInGroup, type OutboundPartner } from '../outbound';
 import { detectRecipe } from '../recipe-detect';
 import { REWARDS } from '../rewards';
@@ -355,7 +355,7 @@ function cleanProductTitle(rawTitle: string): string {
 }
 
 async function checkCooldown(category: ProductCategory): Promise<boolean> {
-  const data = await chrome.storage.local.get([
+  const data = await acamGet([
     STORAGE_KEYS.NUDGE_COOLDOWNS,
     STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES,
     STORAGE_KEYS.NUDGE_GLOBAL_FREQUENCY,
@@ -385,17 +385,17 @@ function checkFlexibility(category: ProductCategory): Promise<boolean> {
 }
 
 async function recordNudgeShown(category: ProductCategory): Promise<void> {
-  const data = await chrome.storage.local.get(STORAGE_KEYS.NUDGE_COOLDOWNS);
+  const data = await acamGet(STORAGE_KEYS.NUDGE_COOLDOWNS);
   const cooldowns: NudgeCooldowns = data[STORAGE_KEYS.NUDGE_COOLDOWNS] ?? {};
   cooldowns[category] = Date.now();
-  await chrome.storage.local.set({ [STORAGE_KEYS.NUDGE_COOLDOWNS]: cooldowns });
+  await acamSet({ [STORAGE_KEYS.NUDGE_COOLDOWNS]: cooldowns });
 }
 
 async function setFrequencyOverride(category: ProductCategory, hours: number): Promise<void> {
-  const data = await chrome.storage.local.get(STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES);
+  const data = await acamGet(STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES);
   const overrides: NudgeCategoryOverrides = data[STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES] ?? {};
   overrides[category] = hours;
-  await chrome.storage.local.set({ [STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES]: overrides });
+  await acamSet({ [STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES]: overrides });
 }
 
 function buildFrequencyDial(category: ProductCategory, onDismiss: () => void): HTMLElement {
@@ -411,7 +411,7 @@ function buildFrequencyDial(category: ProductCategory, onDismiss: () => void): H
   dial.className = 'frequency-dial';
 
   const loadActive = async () => {
-    const data = await chrome.storage.local.get([
+    const data = await acamGet([
       STORAGE_KEYS.NUDGE_CATEGORY_OVERRIDES,
       STORAGE_KEYS.NUDGE_GLOBAL_FREQUENCY,
     ]);
