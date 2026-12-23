@@ -626,6 +626,15 @@ export const foodPillar: Pillar = {
   extraStyles: FOOD_EXTRA_STYLES,
 
   match(_ctx: PageContext): Record<string, unknown> | null {
+    // Always match — recipe detection is deferred to prepare() so the page
+    // has time to render its markup (the trigger delay provides that window).
+    return {};
+  },
+
+  async prepare(
+    _matchData: Record<string, unknown>,
+    _ctx: PageContext,
+  ): Promise<CardSpec | null> {
     const recipe = detectRecipe(document);
     if (!recipe) return null;
     recordDiagnostic({
@@ -634,15 +643,6 @@ export const foodPillar: Pillar = {
       event: 'RECIPE_DETECTED',
       details: `via=${recipe.via} ingredients=${recipe.ingredients.length}`,
     });
-    return { recipe };
-  },
-
-  async prepare(
-    matchData: Record<string, unknown>,
-    _ctx: PageContext,
-  ): Promise<CardSpec | null> {
-    const recipe = matchData['recipe'] as ReturnType<typeof detectRecipe>;
-    if (!recipe) return null;
 
     const view = await new Promise<RecipeSuggestionView | null>((resolve) => {
       chrome.runtime.sendMessage(

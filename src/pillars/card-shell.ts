@@ -359,8 +359,8 @@ export function renderCard(
     cardShownAt: () => shownAt,
   };
 
-  spec.buildActions(actionContainer, helpers);
   card.appendChild(actionContainer);
+  spec.buildActions(actionContainer, helpers);
 
   // Pillar extras (e.g., frequency dial)
   spec.buildExtras?.(card);
