@@ -42,7 +42,6 @@ jobs:
             echo "No data changes detected — skipping release."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            ACTIONS=$(node -p "require('./src/civic/data.ts'.replace('.ts','.ts')), void 0; const m = require('./manifest.json'); m.version")
             echo "New data fetched — patch bump applied."
           fi
 
