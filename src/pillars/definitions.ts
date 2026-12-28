@@ -265,12 +265,26 @@ const CATEGORY_CONFIG: Record<ProductCategory, CategoryConfig> = {
 
 const PRODUCT_PATH_PATTERNS = [
   '/dp/', '/ip/', '/product', '/item', '/gp/product',
-  '/cart', '/checkout', '/basket', '/shop/', '/buy/', '/p/',
+  '/shop/', '/buy/', '/p/',
+];
+
+const TRANSACTIONAL_PATH_PATTERNS = [
+  '/cart', '/checkout', '/basket', '/order', '/payment',
+  '/pay/', '/receipt', '/confirmation', '/thank-you', '/thankyou',
 ];
 
 const PRODUCT_PATH_RE = /\/[a-z]+-[a-z]+-[a-z]+\/\d/;
 
+export function isTransactionalPage(ctx: PageContext): boolean {
+  const { pathname } = ctx;
+  for (const p of TRANSACTIONAL_PATH_PATTERNS) {
+    if (pathname.includes(p)) return true;
+  }
+  return false;
+}
+
 export function isProductPage(ctx: PageContext): boolean {
+  if (isTransactionalPage(ctx)) return false;
   const { pathname } = ctx;
   for (const p of PRODUCT_PATH_PATTERNS) {
     if (pathname.includes(p)) return true;

@@ -103,8 +103,6 @@ const circularUrls = [
   ['https://www.walmart.com/ip/item-name/12345', 'circular', 'Walmart /ip/ path'],
   ['https://www.target.com/p/item-name', 'circular', 'Target /p/ path'],
   ['https://www.amazon.com/gp/product/B09V3KXJPB', 'circular', 'Amazon /gp/product path'],
-  ['https://www.amazon.com/cart', 'circular', 'Amazon cart page'],
-  ['https://www.walmart.com/checkout', 'circular', 'Walmart checkout'],
 ];
 
 for (const [url, expected, label] of circularUrls) {
@@ -121,6 +119,22 @@ const notCircularHomepages = [
 
 for (const [url, label] of notCircularHomepages) {
   assert(detectPillar(url) === null, `${label}: no product path → null`);
+}
+
+// Circular negative: transactional pages (checkout, cart, basket, etc.)
+const transactionalPages = [
+  ['https://www.amazon.com/cart', 'Amazon cart'],
+  ['https://www.walmart.com/checkout', 'Walmart checkout'],
+  ['https://www.bestbuy.com/checkout/r/fast-track', 'Best Buy checkout subpath'],
+  ['https://www.target.com/co-basket', 'Target basket'],
+  ['https://www.ikea.com/us/en/order/confirmation', 'IKEA order confirmation'],
+  ['https://shop.app/checkout/17041809/cn/abc123', 'Shop Pay checkout'],
+  ['https://www.nordstrom.com/receipt/12345', 'Nordstrom receipt'],
+  ['https://www.amazon.com/gp/buy/thankyou', 'Amazon thank-you'],
+];
+
+for (const [url, label] of transactionalPages) {
+  assert(detectPillar(url) === null, `${label}: transactional page → null`);
 }
 
 // ===========================================================================
@@ -284,6 +298,21 @@ const civicSuppressed = [
 ];
 
 for (const [host, label] of civicSuppressed) {
+  assert(isRecommendationSite(host) === true, `${label}: ${host} → suppressed`);
+}
+
+// Payment intermediary hosts — should be suppressed
+const checkoutHosts = [
+  ['shop.app', 'Shop Pay'],
+  ['checkout.shopify.com', 'Shopify Checkout'],
+  ['pay.google.com', 'Google Pay'],
+  ['afterpay.com', 'Afterpay'],
+  ['klarna.com', 'Klarna'],
+  ['affirm.com', 'Affirm'],
+  ['paypal.com', 'PayPal'],
+];
+
+for (const [host, label] of checkoutHosts) {
   assert(isRecommendationSite(host) === true, `${label}: ${host} → suppressed`);
 }
 

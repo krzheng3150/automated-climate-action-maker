@@ -1,6 +1,26 @@
 import { OUTBOUND_PARTNERS } from '../outbound';
 import { FALLBACK_PLATFORMS } from '../civic/recommend';
 
+const CHECKOUT_HOSTS = new Set([
+  'shop.app',
+  'shop.pay',
+  'checkout.shopify.com',
+  'pay.google.com',
+  'pay.amazon.com',
+  'afterpay.com',
+  'klarna.com',
+  'affirm.com',
+  'sezzle.com',
+  'zip.co',
+  'checkout.stripe.com',
+  'paypal.com',
+  'venmo.com',
+  'quadpay.com',
+  'clearpay.co.uk',
+  'paybright.com',
+  'splitit.com',
+]);
+
 function extractHost(raw: string): string {
   try {
     return new URL(raw).hostname.replace(/^www\./, '');
@@ -16,6 +36,9 @@ function buildSuppressionSet(): Set<string> {
   }
   for (const platforms of Object.values(FALLBACK_PLATFORMS)) {
     for (const p of platforms) hosts.add(extractHost(p.url));
+  }
+  for (const h of CHECKOUT_HOSTS) {
+    hosts.add(h);
   }
   return hosts;
 }
