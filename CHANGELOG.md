@@ -1,6 +1,7 @@
 # Changelog
 
 ## v1.15.0 — Dec 23, 2026
+- **Data refresh (v1.15.2):** Updated civic actions and cities — Dec 28, 2026
 - **Data refresh (v1.15.1):** Updated civic actions and cities — Dec 28, 2026
 - **Improved:** Civic actions are now classified by topic using AI (Haiku 5.5) at build time — "Sustainability Book Club" now surfaces for learning instead of generic policy, and every action gets more accurate topic tags
 - **Improved:** Civic nudges now trigger on 25 news sites (up from 4), 16 climate path keywords (up from 2), and 11 Reddit subreddits (up from 1)
